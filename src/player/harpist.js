@@ -114,12 +114,12 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       tuning = TUNINGS.find((t) => t.id === id) || TUNINGS[0];
       change();
     },
+    /** Sets the pedals, without a sound: only the next strings touched will tell. */
     choose(id) {
       chosen = true;
       tuning = TUNINGS.find((t) => t.id === id) || tuning;
       if (sounding()) audio.tuneStrings(tuning);
       change();
-      if (reachable()) strum(0, 0.5); // one hears what was chosen
     },
     shift(by) {
       octave = clamp(octave + by, 0, OCTAVES - 1);

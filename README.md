@@ -99,7 +99,8 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 - **La harpe** : une harpe de concert, 47 cordes sur six octaves et demie. Les touches
   `1` à `8` jouent huit accords arpégés ; les trois rangées de lettres donnent une corde par
   touche, chaque rangée une octave au-dessus de l'autre ; la souris ou les doigts balaient
-  les cordes. Six gammes au choix (les pédales de la vraie harpe). Le glissando part de la
+  les cordes. Six gammes au choix (les pédales de la vraie
+  harpe) ; en changer est silencieux. Le glissando part de la
   dernière corde jouée, court sur une octave, plus loin si on garde `Espace`, et revient. `Échap` pour se lever. Elle ne joue jamais seule et ne sonne que sous la main.
   Le son est calculé corde par corde, partiel par partiel, sans aucun échantillon : point
   d'attaque du doigt, caisse, double extinction, et les autres cordes qui répondent.

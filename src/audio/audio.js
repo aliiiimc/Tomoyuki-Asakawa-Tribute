@@ -9,7 +9,7 @@
 
 import { gainOf } from './mix.js';
 import { createGardenSound } from './gardenSound.js';
-import { STRINGS, natural, pitchOf, renderAir, renderString, renderSympathy } from './harpVoice.js';
+import { STRINGS, TUNINGS, natural, renderAir, renderString, renderSympathy } from './harpVoice.js';
 
 const SCALES = {
   yo: [0, 2, 5, 7, 9],         // bright open Japanese pentatonic (Spring / Hope / Winter)
@@ -21,7 +21,7 @@ const HARP = 0.21;
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, sympathy, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, answer, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
@@ -78,11 +78,10 @@ export function createAudio(mix) {
     // The harp has its own room: the string itself, the others that answer it,
     // and the air over the water.
     harpBus.connect(faders.harp);
-    sympathy = ctx.createConvolver();
-    sympathy.normalize = false;
-    const answer = ctx.createGain(), air = ctx.createConvolver(), far = ctx.createGain();
+    answer = ctx.createGain();
+    const air = ctx.createConvolver(), far = ctx.createGain();
     answer.gain.value = 0.055;
-    harpBus.connect(sympathy).connect(answer).connect(faders.harp);
+    answer.connect(faders.harp);
     air.normalize = false;
     const space = renderAir(ctx.sampleRate), airIr = ctx.createBuffer(2, space[0].length, ctx.sampleRate);
     space.forEach((ch, n) => airIr.copyToChannel(ch, n));
@@ -328,16 +327,26 @@ export function createAudio(mix) {
     for (const i of which) damp(i, seconds);
   }
   /** The other strings only answer what they are in tune with. */
+  // One room for each tuning, kept. Changing the pedals is silent: what is
+  // ringing keeps its pitch and dies in the room where it was played.
+  const rooms = new Map();
   let tunedTo = null;
+  function roomOf(tuning) {
+    if (rooms.has(tuning)) return rooms.get(tuning);
+    const door = ctx.createGain(), room = ctx.createConvolver(), ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 3.4), ctx.sampleRate);
+    renderSympathy(tuning, ctx.sampleRate).forEach((ch, n) => ir.copyToChannel(ch, n));
+    door.gain.value = 0;
+    room.normalize = false;
+    room.buffer = ir;
+    harpBus.connect(door).connect(room).connect(answer);
+    rooms.set(tuning, door);
+    return door;
+  }
   function tuneStrings(tuning) {
     if (!ctx || tunedTo === tuning) return;
     tunedTo = tuning;
-    // What is still ringing slides with its pedal.
-    for (const [i, voice] of sounding) voice.src.playbackRate.setTargetAtTime(pitchOf(i, tuning) / natural(i), ctx.currentTime, 0.03);
-    const [left, right] = renderSympathy(tuning, ctx.sampleRate), ir = ctx.createBuffer(2, left.length, ctx.sampleRate);
-    ir.copyToChannel(left, 0);
-    ir.copyToChannel(right, 1);
-    sympathy.buffer = ir;
+    const chosen = roomOf(tuning);
+    for (const door of rooms.values()) door.gain.setTargetAtTime(door === chosen ? 1 : 0, ctx.currentTime, 0.02);
   }
 
   /** Works out the strings before they are touched, one at a time, from the middle outwards. */
@@ -347,8 +356,10 @@ export function createAudio(mix) {
     warming = true;
     const order = Array.from({ length: STRINGS }, (_, i) => i).sort((a, b) => Math.abs(a - 24) - Math.abs(b - 24)).filter((i) => !strings.has(i));
     const next = () => {
-      if (!order.length) { warming = false; return; }
-      stringBuffer(order.shift());
+      // Then the other tunings, so that choosing one never holds up a finger.
+      const room = order.length ? null : TUNINGS.find((t) => !rooms.has(t));
+      if (!order.length && !room) { warming = false; return; }
+      room ? roomOf(room) : stringBuffer(order.shift());
       setTimeout(next, 16);
     };
     next();
