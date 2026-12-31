@@ -496,8 +496,8 @@ export function createFoliage({ lowPower = false } = {}) {
   // capes and the far rim frame the return walk without filling every meadow.
   // Their branches share the existing trunk batch, and use the light fan mesh.
   const groves = [
-    [-247, 96, 6], [-211, 139, 9], [-183, 92, 5], [-156, 164, 7],
-    [-104, 161, 5], [-46, 178, 7], [-31, 158, 6], [57, 146, 6],
+    [-247, 96, 6], [-211, 139, 9], [-183, 92, 5], [-160, 148, 6],
+    [-104, 146, 5], [-46, 146, 5], [57, 146, 6],
     [115, 128, 8],
   ];
   const farPads = [], farBases = [], rGrove = rng(1967);

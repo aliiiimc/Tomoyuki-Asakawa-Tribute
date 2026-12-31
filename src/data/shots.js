@@ -87,10 +87,10 @@ export const SHOTS = {
 
   // --- The white shore, behind the hills
   'white:descent': { pos: on(6.4, 111, 1.7), target: [17, 3.5, 214], fov: 50, to: { pos: on(12.4, 127, 1.75), target: [16, 3.0, 216] } },
-  'white:shore': { pos: on(24, 183, 1.75), target: [3, 4.4, 246], fov: 52, to: { pos: on(21, 188, 1.7), target: [1, 4.4, 246] } },
+  'white:shore': { pos: on(24, 184, 1.75), target: [0, 4.0, 260], fov: 52, to: { pos: on(21, 191, 1.7), target: [-4, 4.0, 260] } },
   'white:water': { pos: [36, 1.25, whiteZ(36) + 1.5], target: [SPIRES[1][0] + 4, 5.0, SPIRES[1][1]], fov: 40, to: { pos: [31, 1.2, whiteZ(31) + 2.2] } },
   'white:boat': { pos: on(DINGHY.x + 6.2, DINGHY.z - 1.6, 1.35), target: [DINGHY.x - 12, 1.6, DINGHY.z + 8], fov: 46, to: { pos: on(DINGHY.x + 5.4, DINGHY.z - 0.4, 1.3) } },
-  'white:horizon': { pos: on(26.5, 193, 1.25), target: [22, 5.5, 300], fov: 54, to: { pos: on(25.8, 194.6, 1.22), target: [20, 6.5, 300] } },
+  'white:horizon': { pos: on(26.5, 202.4, 1.25), target: [22, 5.5, 300], fov: 54, to: { pos: on(25.8, 204, 1.22), target: [20, 6.5, 300] } },
 
   // --- Moving shots over the water
   skim: { pos: [-48, 1.4, -40], target: [-60, 1.2, -400], fov: 50, to: { pos: [-62, 1.4, -170], target: [-72, 1.2, -520] } },

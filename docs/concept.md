@@ -110,7 +110,7 @@ descend vers **une autre mer** : plus blanche, plus bleue, tournée vers un hori
   Tout cela est sur la grève.
 - **Le lieu** : Jōdogahama (浄土ヶ浜), « la plage de la Terre pure », dans l'Iwate natal de
   Miyazawa. Aiguilles pâles coiffées de pins, eau immobile, goélands à queue noire. Les
-  rochers restent d'un seul côté : le reste de l'horizon appartient à la mer.
+  rochers restent au large, d'un seul côté. À droite, rien que du sable qui s'étend.
 - **L'heure** : quelle que soit celle de l'album, il y fait toujours la même fin de matinée,
   ou la même nuit claire. C'est un souvenir, pas une saison.
 - **Le silence** : pas de harpe, pas d'album, pas même un cri d'oiseau. De petites vagues qui

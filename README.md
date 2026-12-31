@@ -52,7 +52,7 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 - **L'horizon** : un seul cône, à la Fuji, et trois groupes d'îlots bas, sculptés par une
   vraie simulation d'érosion (`npm run bake:mountains`, une dizaine de secondes, résultat
   livré avec le site). Tout le reste, et le sud entier, n'est que la mer.
-- **La grève blanche** : un vallon de *susuki* argentés, du sable de cristal qui scintille
+- **La grève blanche** : un vallon de *susuki* argentés, plus de deux cents mètres de plage, du sable de cristal qui scintille
   grain par grain, un haut-fond du lait au turquoise puis au bleu, des aiguilles de roche
   blanche coiffées de pins, une barque, un bois flotté, des goélands qui s'envolent quand on
   approche, et des pas qui s'impriment dans le sable.
@@ -87,11 +87,11 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 - **Drift without music** : une mer, du vent, de la pluie, des pas sur le sable/bois/herbe
   et une harpe générés (Web Audio, gammes japonaises *yo*, *hirajōshi*, *insen*) remplacent l'album.
 - **Interactions** : cliquer ou appuyer sur `R` pour créer un cercle de lumière et une
-  note de harpe ; appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
+  note de harpe (sur la côte ; dans *Dream*, un clic reste muet) ; appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
   de la chaise de la chambre pour contempler la mer par la fenêtre.
 - **Au jardin d'eau** (`E` près de chaque chose) : s'allonger dans le **hamac** jusqu'à
   s'endormir et se réveiller à une autre saison, **jouer de la harpe** (survoler les cordes ;
-  `Espace` pour un glissando, chaque note éclaire la lagune), dériver en **barque**, prendre
+  `Espace` pour un glissando, chaque note éclaire la lagune ; elle ne joue jamais seule et ne sonne que sous la main), dériver en **barque**, prendre
   un **bouquet** et l'offrir à l'eau, mettre une **lanterne** à flot, caresser le **chat**.
 - **Morceau 5, *Tayutai*** : une lumière s'approche. Maintenir le clic pour la garder…
   jusqu'à ce qu'il faille la laisser partir.
@@ -158,7 +158,7 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/data/waterMoods.js`, `waterShots.js` | humeurs et plans de caméra du jardin d'eau |
 | `src/world/lagoon.js` | le creux de la lagune, ses rives et ses sentiers |
 | `src/world/garden*.js`, `harp.js` | le jardin d'eau : plantes, vie, objets, interactions, harpe |
-| `src/audio/gardenSound.js`, `reverie.js` | sons du jardin et musique générée pour *Dream* |
+| `src/audio/gardenSound.js` | sons du jardin : cascade, clochettes, oiseaux, grillons |
 | `src/data/tracks.js` | minutages, titres, textes, **partition** (humeurs, plans, murmures) |
 | `src/data/moods.js` | le vocabulaire des humeurs (couleurs, soleil ou lune, nuages, vagues, pétales, pluie, neige…) |
 | `src/data/shots.js` | les plans de caméra sur l'île unifiée |

@@ -34,7 +34,6 @@ import { createHarpist } from './player/harpist.js';
 import { createPost } from './post/post.js';
 import { createAudio } from './audio/audio.js';
 import { CHANNELS, DEFAULT_MIX, loadMix, saveMix } from './audio/mix.js';
-import { createReverie } from './audio/reverie.js';
 import { createUI, loadLights } from './ui/ui.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -152,7 +151,7 @@ const clock = createClock({
   mountId: 'yt',
   onEnded: () => endJourney(),
   onFallback: () => {
-    ui.toast(`The recording could not be reached. The journey continues with a generated ${album.region === 'garden' ? 'harp' : 'sea'}.`, 5200);
+    ui.toast(`The recording could not be reached. The journey continues with the sounds of ${album.region === 'garden' ? 'the garden' : 'a generated sea'}.`, 5200);
     ui.showYT(false);
     if (generatedSound) audio.setSea(true);
   },
@@ -167,6 +166,12 @@ let ripIdx = 0;
 function addRipple(x, z, strength = 1) {
   U.uRipples.value[ripIdx].set(x, z, U.uTime.value, strength);
   ripIdx = (ripIdx + 1) % U.uRipples.value.length;
+}
+
+// A note of the harp in answer to a gesture. Not in Dream: there the harp is a
+// real one, in the middle of the water, and only sounds under a hand.
+function echo(height, strength) {
+  if (generatedSound && album.region !== 'garden') audio.pluck(height, strength);
 }
 
 // ---------------------------------------------------------------- first-person player controller
@@ -187,20 +192,20 @@ const player = createPlayerController({
     else if (kind === 'walnut') ui.toast(WALNUT_WORDS[shore.find(place.id) - 1], 6400);
     else if (kind === 'sign') ui.toast('“Pliocene Coast”, on smooth porcelain. The name is from Miyazawa’s galactic railroad.', 6000);
     else if (kind === 'swing') {
-      if (generatedSound) [0.42, 0.58, 0.72].forEach((h, i) => setTimeout(() => audio.pluck(h, 0.45), i * 160));
+      [0.42, 0.58, 0.72].forEach((h, i) => setTimeout(() => echo(h, 0.45), i * 160));
       ui.toast('The swing sways in the breeze', 2000);
     } else if (kind === 'chair') {
-      if (generatedSound) audio.pluck(0.32, 0.35);
+      echo(0.32, 0.35);
       ui.toast('Resting by the window', 2200);
     } else if (kind === 'bench') {
-      if (generatedSound) audio.pluck(0.52, 0.4);
+      echo(0.52, 0.4);
       ui.toast('Overlooking the endless tide', 2200);
     } else gardenGesture(kind);
   },
   onRipple: (x, z) => {
     addRipple(x, z, 1.3);
     garden.life.koi.call(x, z);
-    if (generatedSound) audio.pluck(0.35 + Math.random() * 0.45, clock.mode === 'album' ? 0.35 : 0.65);
+    echo(0.35 + Math.random() * 0.45, clock.mode === 'album' ? 0.35 : 0.65);
   },
   onPrompt: (kind) => ui.setPrompt(kind),
   onReset: () => {
@@ -237,10 +242,9 @@ const harpist = createHarpist({
     addRipple(garden.harp.group.position.x + Math.cos(a) * r, garden.harp.group.position.z + Math.sin(a) * r, 0.4 + strength * 0.6);
   },
 });
-const reverie = createReverie((hz, strength, pan, delay) => harpist.play(hz, strength, pan, delay));
 
 function gardenGesture(kind) {
-  const pos = player.position, soft = (notes, gap = 170) => generatedSound && notes.forEach((h, i) => setTimeout(() => audio.pluck(h, 0.4), i * gap));
+  const pos = player.position;
   if (kind === 'harp') {
     harpist.prepare();
     ui.toast(matchMedia('(any-pointer: coarse)').matches ? 'Slide a finger across the strings' : 'Sweep the mouse across the strings · Space for a glissando', 4600);
@@ -253,24 +257,20 @@ function gardenGesture(kind) {
     if (generatedSound) audio.purr(9);
     ui.toast('It pretends not to have noticed', 2600);
   } else if (kind === 'boat') {
-    soft([0.4, 0.55]);
     ui.toast('The boat knows the way. Look around.', 3200);
   } else if (kind === 'flowers') {
     garden.play.take();
-    soft([0.6, 0.72, 0.86], 110);
     ui.toast('For someone, or for the water', 3000);
   } else if (kind === 'offer') {
     const { x, z } = garden.play.offer(player.yaw, elapsed);
     garden.life.koi.call(x, z);
     setTimeout(() => {
       addRipple(x, z, 1.4);
-      soft([0.5, 0.64, 0.8, 0.92], 150);
       for (let i = 0; i < 9; i++) garden.life.notes.emit(nearby.set(x, 0.2, z), { x: Math.random() - 0.5, y: 0.7, z: Math.random() - 0.5 });
     }, 820);
   } else if (kind === 'lantern') {
     const { x, z } = garden.play.release(pos, player.yaw);
     addRipple(x, z, 0.8);
-    soft([0.3, 0.52, 0.68], 240);
     ui.toast('It goes where the water goes', 2800);
   }
 }
@@ -396,7 +396,7 @@ const ui = createUI({
     const p = camera.position;
     addRipple(p.x + (Math.random() - 0.5) * 20, p.z - 40, 1.4);
     if (regionOf(p) === 'garden') garden.life.floats.release(p.x + fwd.x * 6, p.z + fwd.z * 6);
-    if (generatedSound) [0.3, 0.45, 0.6].forEach((h, i) => setTimeout(() => audio.pluck(h, 0.5), i * 260));
+    [0.3, 0.45, 0.6].forEach((h, i) => setTimeout(() => echo(h, 0.5), i * 260));
   },
   onAgain: () => restartFromEnd(true),
   onSound: () => setSound(!generatedSound),
@@ -487,7 +487,6 @@ function playAlbum(id, start = null, visit = false, linked = false) {
       shown = album;
       clock.change(start ?? stopped[id] ?? album.walkFrom);
       ui.showYT(clock.mode === 'album');
-      reverie.reset();
       ui.setInvite(null);
     } else if (start !== null) clock.seek(start);
     if (start !== null || other) {
@@ -646,7 +645,7 @@ canvas.addEventListener('pointerdown', (e) => {
     addRipple(hit.x, hit.z, 1.2);
     garden.life.koi.call(hit.x, hit.z);
   }
-  if (generatedSound) audio.pluck(1 - e.clientY / innerHeight, clock.mode === 'album' ? 0.35 : 0.7);
+  echo(1 - e.clientY / innerHeight, clock.mode === 'album' ? 0.35 : 0.7);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => addEventListener(ev, () => (pointerHeld = false)));
 
@@ -677,7 +676,7 @@ function updateHold(t, dt) {
     else hold.dist += dt * (0.5 + hold.age * 0.012);
     if (hold.dist > 190) {
       hold.state = 'gone';
-      if (generatedSound) audio.pluck(0.15, 0.4);
+      echo(0.15, 0.4);
     }
     if (hold.age > 4 && hold.dist < 180) hintText = pointerHeld ? 'Keep holding' : 'Hold to keep it close';
   }
@@ -963,10 +962,7 @@ function frame(now) {
     }
   }
   const improvising = phase === 'journey' && clock.mode === 'drift' && clock.playing && generatedSound && !free;
-  if (improvising && album.region === 'garden') {
-    // The harp of the garden plays by itself, and is silent while someone is at it.
-    if (away < 0.3 && !harpist.busy && player.sitting !== 'harp') reverie.tick(dt, trackAt(t).n);
-  } else if (improvising && away < 0.3) {
+  if (improvising && album.region !== 'garden' && away < 0.3) {
     noteTimer -= dt;
     if (noteTimer <= 0) {
       const busy = 0.1 + mood.ripples * 0.45 + mood.sparks * 0.3 + mood.fireflies * 0.3 + mood.falling * 1.2 + mood.flute * 0.2;

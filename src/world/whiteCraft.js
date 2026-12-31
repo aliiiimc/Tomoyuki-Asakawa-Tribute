@@ -43,8 +43,8 @@ function spires(m, solid) {
       stone(px, terrainHeight(px, pz) + s * 0.35, pz, s * 1.4, s * 1.1, s * 1.15, 3);
     }
   });
-  // What has come down from the cliff, half taken back by the sand.
-  for (const [x, z, s] of [[-14.6, 178.4, 1.7], [-12.4, 181.6, 0.8], [-15.0, 184.6, 1.15], [-11.6, 186.0, 0.45], [-16.2, 191.4, 1.9], [-13.0, 194.6, 0.75], [-15.4, 198.6, 1.2], [-11.0, 196.6, 0.36], [-9.4, 180.4, 0.32], [64.5, 184.0, 0.9], [67.2, 187.2, 1.3], [62.0, 187.6, 0.4], [70.4, 196.4, 1.0]]) {
+  // A few stones to the east, where the hill reaches the beach, half taken back by the sand.
+  for (const [x, z, s] of [[64.5, 184.0, 0.9], [67.2, 187.2, 1.3], [62.0, 187.6, 0.4], [70.4, 196.4, 1.0]]) {
     const a = s * (1.0 + 0.3 * r()), b = s * (0.75 + 0.3 * r()), c = s * (0.85 + 0.3 * r()), y = seat(x, z, a, b, c, 0.22);
     stone(x, y, z, a, b, c, s > 1 ? 7 : 4);
     if (b > 0.4) solid(x, z, y - b, y + b, Math.max(a, c) * 0.72);
@@ -154,8 +154,8 @@ function smallThings(m, solid) {
     m.ink([0.20, 0.135, 0.09], STONE).sheet(26, 16, (u, v) => { const a = u * TAU, t = v * Math.PI, w = 0.046 * Math.sin(t) ** 0.8 * (1 + 0.07 * Math.sin(a * 9 + 3 * Math.sin(t * 5)) + 0.05 * Math.sin(a * 17 + t * 9) + 0.10 * Math.exp(-((Math.sin(a) / 0.16) ** 2))); return [-Math.cos(t) * 0.072, w * Math.cos(a), w * Math.sin(a)]; });
   }, { ry: r() * TAU, rz: 0.2 });
   // The tide line: shells, pebbles, a little weed.
-  for (let i = 0; i < 190; i++) {
-    const px = -22 + 92 * r(), line = [3.6, 6.4, 11.8][Math.floor(r() * 3)] + 0.8 * (r() - 0.5) + 0.5 * Math.sin(px * 0.5), pz = whiteZ(px) - line, py = terrainHeight(px, pz), s = 0.016 + 0.030 * r() ** 2;
+  for (let i = 0; i < 330; i++) {
+    const px = -110 + 180 * r(), line = [3.6, 6.4, 11.8][Math.floor(r() * 3)] + 0.8 * (r() - 0.5) + 0.5 * Math.sin(px * 0.5), pz = whiteZ(px) - line, py = terrainHeight(px, pz), s = 0.016 + 0.030 * r() ** 2;
     if (py < 0.12) continue;
     m.at(px, py, pz, () => {
       const kind = r();
@@ -209,11 +209,11 @@ export function createWhiteShore({ lowPower = false } = {}) {
     const c = crowns[i], x = c.x + side * c.R * 0.18, z = c.z + side * c.R * 0.12;
     pine({ x, z, on: c.at(x, z) - 0.10, h, lean, seed: 70 + i * 5 + Math.round(h * 10) });
   }
-  pine({ x: 57.5, z: 171.0, h: 8.2, lean: [-0.34, 0.26], seed: 301, limbs: 8 });
-  pine({ x: 62.4, z: 175.4, h: 6.6, lean: [-0.30, 0.34], seed: 302 });
-  pine({ x: 66.0, z: 170.2, h: 7.4, lean: [-0.16, 0.20], seed: 303 });
+  pine({ x: 57.5, z: 160.0, h: 8.2, lean: [-0.34, 0.26], seed: 301, limbs: 8 });
+  pine({ x: 62.4, z: 164.4, h: 6.6, lean: [-0.30, 0.34], seed: 302 });
+  pine({ x: 66.0, z: 159.2, h: 7.4, lean: [-0.16, 0.20], seed: 303 });
   // The hydrangeas of the island come this far, and look at the sea.
-  for (const [i, [x, z, s]] of [[48.6, 178.6, 0.75], [50.6, 180.0, 0.55], [52.2, 177.4, 0.9], [-8.4, 172.6, 0.7], [-10.2, 174.8, 0.55], [35.4, 176.8, 0.6]].entries()) { bush(blooms, x, z, s, 500 + i, [1.16, 0.98, 1.04], AJISAI); solid(x, z, 0, 3, s * 0.7); }
+  for (const [i, [x, z, s]] of [[48.6, 162.6, 0.75], [50.6, 164.0, 0.55], [52.2, 161.4, 0.9], [-12.4, 156.6, 0.7], [-14.2, 158.8, 0.55], [35.4, 161.8, 0.6]].entries()) { bush(blooms, x, z, s, 500 + i, [1.16, 0.98, 1.04], AJISAI); solid(x, z, 0, 3, s * 0.7); }
   const trunks = new THREE.Mesh(wood.build(), craft);
   trunks.name = 'White shore · trunks';
   const needles = canopy(pads, PINE, lowPower), flowers = canopy(blooms, AJISAI, lowPower);
@@ -226,14 +226,14 @@ export function createWhiteShore({ lowPower = false } = {}) {
     const k = 1 + Math.floor(r() * (WHITE_TRAIL.length - 1)), [ax, az] = WHITE_TRAIL[k - 1], [bx, bz] = WHITE_TRAIL[k], t = r();
     const drift = (r() < 0.5 ? -1 : 1) * (1.5 + 13 * r() ** 1.7), l = Math.hypot(bx - ax, bz - az), x = ax + (bx - ax) * t - (bz - az) / l * drift, z = az + (bz - az) * t + (bx - ax) / l * drift, y = terrainHeight(x, z);
     const clump = Math.sin(x * 0.42 + 1.3) * Math.sin(z * 0.31 + 0.4) + 0.5 * Math.sin(x * 0.9 + z * 0.7);
-    if (z < 119 || z > 185 || y < 1.4 || pathInfo(x, z).dist < 1.65 || terrainNormal(x, z).y < 0.74 || clump < 0.02 + 0.5 * r()) continue;
+    if (z < 119 || z > 164 + 8 * r() || y < 1.4 || pathInfo(x, z).dist < 1.65 || terrainNormal(x, z).y < 0.74 || clump < 0.02 + 0.5 * r()) continue;
     // The plumes all look downwind: a quarter turn at most between two of them.
     reeds.push([x, y - 0.04, z, 0.82 + 0.55 * r(), 1.1 + 0.9 * (r() - 0.5)]);
   }
   const plumes = planted(susuki(), reeds);
   plumes.name = 'White shore · reeds';
   group.add(plumes);
-  for (const [cx, cz, R, n] of [[4, 124, 5, 70], [21, 128, 5.5, 80], [8, 139, 4, 46], [27, 150, 4.5, 60], [9, 160, 4, 44], [30, 171, 5, 54], [44, 176, 4, 40]]) for (let i = 0; i < n; i++) {
+  for (const [cx, cz, R, n] of [[4, 124, 5, 70], [21, 128, 5.5, 80], [8, 139, 4, 46], [27, 150, 4.5, 60], [9, 157, 4, 44], [31, 158, 5, 54], [44, 161, 4, 40], [-14, 146, 6, 70], [-34, 150, 6, 60]]) for (let i = 0; i < n; i++) {
     const a = r() * TAU, d = R * Math.sqrt(r()), x = cx + Math.cos(a) * d * 1.3, z = cz + Math.sin(a) * d, y = terrainHeight(x, z);
     if (y > 1.2 && pathInfo(x, z).dist > 1.2) sown.push([x, y - 0.04, z, 0.42 + 0.36 * r(), r() * (lowPower ? 0.57 : 1), r() < 0.94 ? 0 : 2, r() * Math.PI]);
   }

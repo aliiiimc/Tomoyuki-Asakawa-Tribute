@@ -14,10 +14,10 @@ const PEDALS = {
 const D2 = 73.42;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-/** Hands for the harp of the garden: the visitor's, and the ones nobody sees. */
+/** The visitor's hands on the harp of the garden. It never plays by itself. */
 export function createHarpist({ canvas, camera, garden, audio, sounding, reachable, onNote }) {
   const { harp, life } = garden;
-  let pedals = PEDALS.day, last = null, held = false, quiet = 0;
+  let pedals = PEDALS.day, last = null, held = false;
   const p = new THREE.Vector2(), away = new THREE.Vector3();
   const pitch = (i) => D2 * 2 ** ((pedals[i % 7] + 12 * Math.floor(i / 7)) / 12);
   const near = () => camera.position.distanceTo(harp.group.position) < 70;
@@ -33,7 +33,6 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   function touch(i, strength) {
     show(i, strength);
     if (sounding()) audio.string(pitch(i), strength, (i / STRINGS - 0.5) * 1.1);
-    quiet = 7;
   }
   const at = (e, out) => out.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
 
@@ -74,17 +73,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       run = upward ? { at: 2, step: 1, clock: 0 } : { at: STRINGS - 3, step: -1, clock: 0 };
       upward = !upward;
     },
-    /** A note played by the generated music: the nearest string answers it. */
-    play(hz, strength, pan, delay) {
-      if (sounding()) audio.string(hz, strength, pan, delay);
-      const semitone = 12 * Math.log2(hz / D2), octave = Math.floor((semitone + 3) / 12);
-      let best = 0, least = 99;
-      for (let k = 0; k < 7; k++) { const d = Math.abs(pedals[k] + 12 * octave - semitone); if (d < least) { least = d; best = k + 7 * octave; } }
-      if (best >= 0 && best < STRINGS) show(best, strength);
-    },
-    get busy() { return quiet > 0; },
     update(dt) {
-      quiet = Math.max(0, quiet - dt);
       if (!run) return;
       run.clock += dt;
       while (run.clock > 0.042) {

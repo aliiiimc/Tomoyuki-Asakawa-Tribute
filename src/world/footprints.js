@@ -7,7 +7,7 @@ import { whiteGround, whiteZ } from './whiteShore.js';
 // Bare feet in white sand. Nobody hears a step on this shore: it is written
 // down instead. Someone walked here before; their line goes down to the water
 // and does not come back. Yours stays a while, and the wave takes the rest.
-const OLD = 30, YOURS = 96;
+const OLD = 40, YOURS = 96;
 
 export function createFootprints() {
   const g = new THREE.InstancedBufferGeometry();
@@ -25,7 +25,7 @@ export function createFootprints() {
     mark.set([foot, when, life, depth], i * 4);
   };
   // From the end of the path, a small detour, then straight to the edge.
-  const line = new THREE.CatmullRomCurve3([[18.6, 188.6], [17.2, 191.2], [13.6, 193.6], [10.6, 196.4], [8.8, 200.6]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const line = new THREE.CatmullRomCurve3([[18.8, 187.6], [17.4, 192.4], [13.6, 197.4], [10.4, 203.2], [8.8, 210.0]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
   for (let i = 0; i < OLD; i++) {
     const p = line.getPointAt(i / (OLD - 1)), d = line.getTangentAt(i / (OLD - 1));
     put(i, p.x, p.z, Math.atan2(-d.x, -d.z), i % 2 ? 1 : -1, -1e4, 1e9, 0.8 - 0.35 * (i / OLD) ** 3);
@@ -83,7 +83,7 @@ export function createFootprints() {
     /** One step of the walker, if it falls on this sand. */
     step(pos, heading) {
       const inland = whiteZ(pos.x) - pos.z;
-      if (whiteGround(pos.x, pos.z) < 0.6 || inland < 0.6 || inland > 24) return;
+      if (whiteGround(pos.x, pos.z) < 0.6 || inland < 0.6 || inland > 46) return;
       put(OLD + next, pos.x, pos.z, heading, foot, U.uTime.value, inland < 3.4 ? 4 + 5 * inland : 150, 1);
       foot = -foot;
       next = (next + 1) % YOURS;

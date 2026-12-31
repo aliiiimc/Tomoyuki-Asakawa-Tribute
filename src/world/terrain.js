@@ -362,8 +362,8 @@ function sandCover(x, z, y) {
   const strand = (1 - smoothstep(1.2, 4.2, y)) * smoothstep(-6, 0.4, y) * (1 - gardenGround(x, z) * smoothstep(0.02, 0.32, y));
   // Of the white shore, the sand reaches up into the first folds of the turf.
   const inland = whiteZ(x) - z, white = whiteGround(x, z);
-  const pale = white > 0 ? white * (1 - smoothstep(15, 27, inland + 3 * Math.sin(x * 0.23) + 2 * Math.sin(x * 0.61 + z * 0.4))) * smoothstep(-34, -14, y) : 0;
-  return Math.max(bay * smoothstep(-32, -8, y), strand * 0.88 * (1 - white * smoothstep(20, 30, inland)), pale);
+  const pale = white > 0 ? white * (1 - smoothstep(38, 52, inland + 4 * Math.sin(x * 0.061 + 1) + 2.6 * Math.sin(x * 0.137 + z * 0.09) + 1.0 * Math.sin(x * 0.41 + z * 0.3))) * smoothstep(-34, -14, y) : 0;
+  return Math.max(bay * smoothstep(-32, -8, y), strand * 0.88 * (1 - white * smoothstep(42, 54, inland)), pale);
 }
 
 // Surface type for footsteps & wading audio
@@ -876,7 +876,7 @@ export function createTerrain({ lowPower = false } = {}) {
   const stones = new THREE.Mesh(
     // The path crosses the spring on a slab: no paving in the water, nor under it;
     // and on the white shore it ends where the sand begins.
-    createStoneGeometry(TRAILS, terrainHeight, shoreZ, lowPower, (x, z) => Math.abs(x - FALLS.slab[0]) < 2.6 && Math.abs(z - FALLS.z) < 2.9 || (z > 181 && x > 0 && x < 40)),
+    createStoneGeometry(TRAILS, terrainHeight, shoreZ, lowPower, (x, z) => Math.abs(x - FALLS.slab[0]) < 2.6 && Math.abs(z - FALLS.z) < 2.9 || (z > 173 && x > 0 && x < 40)),
     new THREE.ShaderMaterial({
       defines: { INLAID_STONE: 1 },
       uniforms: mat.uniforms,
