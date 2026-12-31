@@ -1026,6 +1026,12 @@ body.at-harp:not(.panel-open) #hud, body.at-harp #interact-prompt, body.at-harp 
 .harp-octave button:disabled { opacity: .3; cursor: default; }
 .harp-octave b { font-weight: 500; font-variant-numeric: lining-nums; }
 #harp-panel .harp-stand { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(219,236,222,.28); }
+#harp-panel .harp-midi { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(219,236,222,.28); }
+#harp-panel .harp-midi.on { color: #10202a; background: #87d9d1; border-color: #87d9d1; }
+.harp-midi-help { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; font-size: .96rem; text-align: center; }
+.harp-midi-help[hidden], .harp-help[hidden] { display: none; }
+#harp-panel .harp-midi-help button { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(219,236,222,.22); }
+#harp-panel .harp-midi-help button[aria-pressed="true"] { color: #10202a; background: #ece6d6; }
 #harp-panel kbd { font: 500 12px/1.1 system-ui, sans-serif; border: 1px solid rgba(233,230,220,.35); border-radius: 5px; padding: 3px 6px; margin: 0 3px 0 0; }
 .harp-chords { display: grid; grid-template-columns: repeat(8, minmax(62px, auto)); gap: 5px; }
 #harp-panel .harp-chords button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 4px 9px; border-radius: 9px; background: rgba(242, 217, 164, .13); border: 1px solid rgba(242, 217, 164, .28); font-size: 1.04rem; font-variant-numeric: lining-nums; }

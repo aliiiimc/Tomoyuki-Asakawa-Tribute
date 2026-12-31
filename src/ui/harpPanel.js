@@ -8,7 +8,7 @@ const AZERTY = { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyM: ',', Semicolo
 const QWERTZ = { KeyY: 'Z', KeyZ: 'Y', Semicolon: 'Ö', Quote: 'Ä', BracketLeft: 'Ü', BracketRight: '+', Slash: '-' };
 const plain = (code) => PRINTED[code] ?? code.replace(/^(Key|Digit)/, '');
 
-export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord }) {
+export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord, onMidi, onLearn, onStyle }) {
   const el = document.createElement('section');
   el.id = 'harp-panel';
   el.setAttribute('aria-label', 'Harp');
@@ -16,10 +16,12 @@ export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord }) {
     <div class="harp-bar">
       <div class="harp-tunings" role="group" aria-label="Tuning">${TUNINGS.map((t) => `<button data-tuning="${t.id}">${t.name}</button>`).join('')}</div>
       <div class="harp-octave" role="group" aria-label="Octave"><button data-shift="-1" aria-label="Lower strings">−</button><span>Octave <b></b></span><button data-shift="1" aria-label="Higher strings">+</button></div>
+      <button class="harp-midi" aria-live="polite">MIDI</button>
       <button class="harp-stand"><kbd>Esc</kbd> Stand up</button>
     </div>
     <div class="harp-chords" role="group" aria-label="Chords">${Array.from({ length: CHORDS }, (_, n) => `<button data-chord="${n}"><kbd>${n + 1}</kbd><span></span></button>`).join('')}</div>
     <div class="harp-keys" aria-hidden="true">${ROWS.map((row, r) => `<div class="harp-row r${r}">${row.map((code) => `<button tabindex="-1" data-code="${code}"></button>`).join('')}</div>`).join('')}</div>
+    <p class="harp-midi-help" hidden></p>
     <p class="harp-help"><kbd>1–8</kbd> chords <kbd>Space</kbd> glissando, hold for more <kbd>Shift</kbd> louder <kbd>⌫</kbd> still the strings <kbd>← →</kbd> tuning <kbd>↑ ↓</kbd> octave</p>`;
   document.getElementById('hud').before(el);
   const keys = [...el.querySelectorAll('[data-code]')], byCode = new Map(keys.map((k) => [k.dataset.code, k]));
@@ -36,6 +38,27 @@ export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord }) {
     else if (e.key === 'q' && e.code === 'KeyQ' && names.KeyQ === 'A') { names = {}; label(); }
   }, true);
 
+  // A MIDI keyboard: what it is, what it does, and what went wrong.
+  const midiBtn = el.querySelector('.harp-midi'), midiHelp = el.querySelector('.harp-midi-help');
+  const WORDS = {
+    asking: 'The browser asks whether this page may listen to your keyboard.',
+    waiting: 'No keyboard found. Plug it in: it will be recognised.',
+    blocked: 'MIDI is not allowed inside this page. Open the site on its own, in Chrome, Edge or Firefox.',
+    absent: 'This browser cannot hear MIDI. Chrome, Edge and Firefox can.',
+    denied: 'The browser refused MIDI. Allow it in the settings of this site, then try again.',
+  };
+  let inStyle = false, told = 0;
+  function midi({ state, name, learning }) {
+    midiBtn.classList.toggle('on', state === 'on');
+    midiBtn.textContent = state === 'on' ? name : 'MIDI';
+    midiHelp.hidden = state === 'off';
+    el.querySelector('.harp-help').hidden = state === 'on'; // the strings need the room
+    if (state !== 'on') { midiHelp.textContent = WORDS[state] || ''; return; }
+    midiHelp.innerHTML = `<button data-style="false" aria-pressed="${!inStyle}">True notes</button><button data-style="true" aria-pressed="${inStyle}">In the style</button>
+      <span class="said">${learning ? 'Hit pad 1…' : 'Pads: chords · K1 volume · K2 brightness · K3 echo · K4 resonance · K5 style · K6 octave'}</span>
+      <button class="learn" aria-pressed="${learning}">Set pads</button>`;
+  }
+
   el.addEventListener('pointerdown', (e) => {
     const { code, chord } = e.target.closest?.('[data-code],[data-chord]')?.dataset ?? {};
     if (chord) { e.preventDefault(); return onChord(Number(chord)); }
@@ -50,9 +73,26 @@ export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord }) {
     if (b.dataset.chord && e.detail === 0) onChord(Number(b.dataset.chord)); // from a screen reader
     if (b.dataset.shift) onShift(Number(b.dataset.shift));
     if (b.classList.contains('harp-stand')) onStand();
+    if (b === midiBtn) onMidi();
+    if (b.classList.contains('learn')) onLearn();
+    if (b.dataset.style) {
+      inStyle = b.dataset.style === 'true';
+      for (const o of midiHelp.querySelectorAll('[data-style]')) o.setAttribute('aria-pressed', String(o === b));
+      onStyle(inStyle);
+    }
     b.blur(); // the keyboard goes back to the strings
   });
   return {
+    midi,
+    /** What a knob has just done, in place of the reminder. */
+    say(text) {
+      const said = midiHelp.querySelector('.said');
+      if (!said) return;
+      const usual = said.dataset.usual ??= said.textContent;
+      said.textContent = text;
+      clearTimeout(told);
+      told = setTimeout(() => (said.textContent = usual), 1600);
+    },
     show(on) { document.body.classList.toggle('at-harp', on); },
     set({ tuning, octave: at }) {
       octave = at;

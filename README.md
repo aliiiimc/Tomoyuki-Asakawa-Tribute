@@ -104,6 +104,14 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   dernière corde jouée, court sur une octave, plus loin si on garde `Espace`, et revient. `Échap` pour se lever. Elle ne joue jamais seule et ne sonne que sous la main.
   Le son est calculé corde par corde, partiel par partiel, sans aucun échantillon : point
   d'attaque du doigt, caisse, double extinction, et les autres cordes qui répondent.
+- **La harpe au clavier MIDI** (pensé pour l'Akai MPK mini mk3, marche avec les autres) :
+  s'asseoir à la harpe et cliquer sur **MIDI**. Les touches jouent leur vraie note (*True
+  notes*) ou seulement celles du style choisi (*In the style*), avec la force du doigt ; les
+  8 pads jouent les 8 accords, une octave plus haut en banque B ; les potards règlent K1 le
+  volume, K2 la brillance, K3 l'écho, K4 la résonance, K5 le style, K6 l'octave ; le joystick
+  plie la note. *Set pads* apprend où commencent les pads d'un autre réglage. Il faut Chrome,
+  Edge ou Firefox (pas Safari), et une page ouverte directement : une page qui l'intègre n'a
+  pas le droit d'utiliser le MIDI.
 - **Morceau 5, *Tayutai*** : une lumière s'approche. Maintenir le clic pour la garder…
   jusqu'à ce qu'il faille la laisser partir.
 - **Sound** (icône haut-parleur) : un curseur pour la harpe, la mer, le vent, la pluie, le
@@ -183,6 +191,7 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/audio/mix.js` | les curseurs du panneau Sound et leurs valeurs par défaut |
 | `src/audio/harpVoice.js` | le son de la harpe, corde par corde, ses gammes et ses accords |
 | `src/player/harpist.js`, `src/ui/harpPanel.js` | les mains sur la harpe, le clavier et son panneau |
+| `src/player/midi.js` | le clavier MIDI : touches, pads, potards |
 | `src/audio/audio.js` | mer, vent, pluie, harpe générée multi-gammes, filtre sous-marin et bruits de pas |
 
 ## Crédits

@@ -31,12 +31,13 @@ import { atWhiteShore } from './world/whiteShore.js';
 import { createHouse } from './world/house.js';
 import { createWayfinder } from './ui/wayfinder.js';
 import { createPlayerController } from './player/controller.js';
-import { createHarpist } from './player/harpist.js';
+import { OCTAVES, createHarpist } from './player/harpist.js';
 import { createPost } from './post/post.js';
 import { createAudio } from './audio/audio.js';
 import { CHANNELS, DEFAULT_MIX, loadMix, saveMix } from './audio/mix.js';
 import { createUI, loadLights } from './ui/ui.js';
 import { createHarpPanel } from './ui/harpPanel.js';
+import { choice, createMidi, tuningAt } from './player/midi.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const params = new URLSearchParams(location.search);
@@ -233,6 +234,39 @@ const harpPanel = createHarpPanel({
   onStand: () => player.stand(),
   onKey: (i) => i >= 0 && harpist.touch(i, 0.7),
   onChord: (n) => harpist.strum(n),
+  onMidi: () => midi.connect(),
+  onLearn: () => midi.learn(),
+  onStyle: (on) => (keysInStyle = on),
+});
+// A MIDI keyboard plays the harp, and only for someone seated at it.
+let keysInStyle = false, invited = false;
+const midi = createMidi({
+  onState: (state) => harpPanel.midi(state),
+  onAction(a) {
+    if (!harpist.seated) {
+      if (a.type === 'note' && phase === 'journey' && !invited) ui.toast('Sit down at the harp of Dream to play it', 4200);
+      invited ||= a.type === 'note';
+      return;
+    }
+    if (a.type === 'note') harpist.key(a.note, a.strength, keysInStyle);
+    else if (a.type === 'chord') harpist.strum(a.n, a.strength, a.up);
+    else if (a.type === 'bend') audio.bendStrings(a.value * 200);
+    else if (a.name === 'tuning') {
+      if (tuningAt(a.value) !== harpist.tuning) harpist.choose(tuningAt(a.value).id);
+      harpPanel.say(harpist.tuning.name);
+    } else if (a.name === 'octave') {
+      harpist.place(choice(a.value, OCTAVES));
+      harpPanel.say(`Octave ${harpist.octave + 1}`);
+    } else {
+      const percent = Math.round(a.value * 100);
+      if (a.name === 'volume') {
+        mix.harp = percent;
+        audio.setLevel('harp', percent);
+        saveMix(mix);
+      } else audio.shapeHarp(a.name, a.value);
+      harpPanel.say(`${{ volume: 'Volume', brightness: 'Brightness', echo: 'Echo', answer: 'Resonance' }[a.name]} ${percent}`);
+    }
+  },
 });
 const harpist = createHarpist({
   canvas,
@@ -257,6 +291,7 @@ function gardenGesture(kind) {
   const pos = player.position;
   if (kind === 'harp') {
     harpist.prepare();
+    midi.resume();
     ui.toast(matchMedia('(pointer: coarse)').matches ? 'Slide your fingers across the strings' : 'Play it with the keyboard, or sweep the strings with the mouse', 4600);
   } else if (kind === 'hammock') {
     ui.toast('Nothing to do until evening', 2800);

@@ -17,11 +17,11 @@ const SCALES = {
   insen: [0, 1, 5, 7, 10],     // nocturnal contemplative (Deep / Rain)
 };
 const BASE_HZ = 146.83; // D3
-const HARP = 0.21;
+const HARP = 0.21, ANSWER = 0.055, ECHO = 0.30;
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, answer, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, answer, far, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
@@ -79,14 +79,15 @@ export function createAudio(mix) {
     // and the air over the water.
     harpBus.connect(faders.harp);
     answer = ctx.createGain();
-    const air = ctx.createConvolver(), far = ctx.createGain();
-    answer.gain.value = 0.055;
+    const air = ctx.createConvolver();
+    far = ctx.createGain();
+    answer.gain.value = ANSWER * shape.answer * 2;
     answer.connect(faders.harp);
     air.normalize = false;
     const space = renderAir(ctx.sampleRate), airIr = ctx.createBuffer(2, space[0].length, ctx.sampleRate);
     space.forEach((ch, n) => airIr.copyToChannel(ch, n));
     air.buffer = airIr;
-    far.gain.value = 0.30;
+    far.gain.value = ECHO * shape.echo * 2;
     harpBus.connect(air).connect(far).connect(faders.harp);
     answer.connect(air);
     faders.sea.connect(reverb);
@@ -288,19 +289,34 @@ export function createAudio(mix) {
     strings.set(i, buf);
     return buf;
   }
-  /** One string under a finger. `freq` is what its pedal makes of it. */
-  function string(i, freq = natural(i), velocity = 0.6, pan = 0, level = 1, delay = 0) {
+  // How the player likes the harp, from 0 to 1; the middle is how it was built.
+  const shape = { brightness: 0.5, echo: 0.5, answer: 0.5 };
+  let bent = 0; // cents, for every string at once
+  function shapeHarp(name, value) {
+    shape[name] = value;
+    if (!ctx) return;
+    if (name === 'echo') far.gain.setTargetAtTime(ECHO * value * 2, ctx.currentTime, 0.05);
+    if (name === 'answer') answer.gain.setTargetAtTime(ANSWER * value * 2, ctx.currentTime, 0.05);
+  }
+  function bendStrings(cents) {
+    bent = cents;
+    for (const { src } of sounding.values()) src.detune?.setTargetAtTime(cents, ctx.currentTime, 0.012);
+  }
+  /** One string under a finger. `freq` is what its pedal makes of it; two
+   * voices share a string only when `name` tells them apart. */
+  function string(i, freq = natural(i), velocity = 0.6, pan = 0, level = 1, delay = 0, name = i) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime, v = Math.max(0.05, Math.min(1, velocity));
-    damp(i, 0.035); // a finger that comes back stills the string first
+    damp(name, 0.035); // a finger that comes back stills the string first
     const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
     src.buffer = stringBuffer(i);
     src.playbackRate.value = freq / natural(i);
+    if (bent && src.detune) src.detune.value = bent;
     // Played gently a string is not only quieter: it is rounder.
     soft.type = 'lowpass';
     soft.Q.value = 0.3;
-    soft.frequency.value = Math.min(18000, freq * (2.2 + 15 * v * v) + 500 + 3200 * v);
+    soft.frequency.value = Math.min(18000, (freq * (2.2 + 15 * v * v) + 500 + 3200 * v) * 2 ** ((shape.brightness - 0.5) * 3));
     g.gain.value = 1.05 * v ** 1.35 * level;
     src.connect(soft).connect(g);
     if (ctx.createStereoPanner) {
@@ -310,8 +326,8 @@ export function createAudio(mix) {
     } else g.connect(harpBus);
     src.start(now + delay);
     const voice = { src, g };
-    sounding.set(i, voice);
-    src.onended = () => { if (sounding.get(i) === voice) sounding.delete(i); };
+    sounding.set(name, voice);
+    src.onended = () => { if (sounding.get(name) === voice) sounding.delete(name); };
   }
   function damp(i, seconds) {
     const voice = sounding.get(i);
@@ -495,6 +511,8 @@ export function createAudio(mix) {
     warmStrings,
     tuneStrings,
     dampStrings,
+    shapeHarp,
+    bendStrings,
     purr: (seconds) => ctx && garden.purr(seconds),
     playStep,
     playSplash,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STAGE } from '../world/lagoon.js';
-import { CHORDS, STRINGS, TUNINGS, chordOf, pitchOf } from '../audio/harpVoice.js';
+import { stringOf } from './midi.js';
+import { CHORDS, STRINGS, TUNINGS, chordOf, natural, pitchOf } from '../audio/harpVoice.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -54,8 +55,8 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   }
   let chord = [];
   /** A chord, rolled from the bottom as on a real harp. */
-  function strum(n, strength = 0.6) {
-    const next = chordOf(n, octave);
+  function strum(n, strength = 0.6, up = 0) {
+    const next = chordOf(n, Math.min(OCTAVES - 1, octave + up));
     run = null;
     if (sounding()) {
       // The hand leaves the chord before, so that two harmonies never blur.
@@ -71,6 +72,18 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     });
     last = next.at(-1);
     back = 1;
+  }
+  /** A key of a MIDI keyboard: the very note it bears, or the string of the style under it. */
+  function key(note, strength, inStyle) {
+    const found = stringOf(note, tuning, inStyle);
+    if (!found) return;
+    const { i, pedal } = found;
+    last = i;
+    back = 1;
+    show(i, strength);
+    if (!sounding()) return;
+    audio.tuneStrings(tuning);
+    audio.string(i, natural(i) * 2 ** (pedal / 12), strength, (i / STRINGS - 0.5) * 0.9, 1, 0, `key ${note}`);
   }
   const at = (e, out) => out.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
 
@@ -105,6 +118,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   const change = () => onChange?.({ tuning, octave });
   const api = {
     press,
+    get seated() { return reachable(); },
     get running() { return !!run; },
     get tuning() { return tuning; },
     get octave() { return octave; },
@@ -121,6 +135,9 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       if (sounding()) audio.tuneStrings(tuning);
       change();
     },
+    place(at) {
+      api.shift(at - octave);
+    },
     shift(by) {
       octave = clamp(octave + by, 0, OCTAVES - 1);
       change();
@@ -132,6 +149,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     },
     touch,
     strum,
+    key,
     damp() {
       run = null;
       audio.dampStrings();
