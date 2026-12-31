@@ -14,13 +14,15 @@ const TAU = Math.PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ---- Trees that keep to their own shore --------------------------------------
 // A trunk, a few limbs reaching towards the light over the water, and pads of
 // leaves laid along them. `flat` spreads the pads into layers, as a maple does.
-function tree(m, pads, solid, { x, z, h, lean = [0, 0], limbs = 7, reach = 0.55, pad = 0.30, flat = 0.5, start = 0.34, girth = 0.042, seed, tint, dense = 5, rise = 0.32 }) {
-  const r = rng(seed), y = terrainHeight(x, z), root = V(x, y - 0.3, z);
+export function tree(m, pads, solid, { x, z, h, on, lean = [0, 0], limbs = 7, reach = 0.55, pad = 0.30, flat = 0.5, start = 0.34, girth = 0.042, seed, tint, dense = 5, rise = 0.32 }) {
+  // `on` is the height of the rock it holds to, when it does not grow in the ground.
+  const ground = (px, pz) => on ?? terrainHeight(px, pz);
+  const r = rng(seed), y = ground(x, z), root = V(x, y - 0.3, z);
   const top = V(x + lean[0] * h, y + h * 0.86, z + lean[1] * h);
   const mid = root.clone().lerp(top, 0.45).add(V((r() - 0.5) * h * 0.14 - lean[0] * h * 0.12, 0, (r() - 0.5) * h * 0.14 - lean[1] * h * 0.12));
   const trunk = new THREE.CatmullRomCurve3([root, mid, top]);
   m.tube(trunk, (t) => h * girth * ((1 - t) ** 0.8 * 0.86 + 0.14) * (1 + 0.7 * Math.exp(-t * 16)), 0, 9, 14);
-  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + r(), l = h * 0.11; m.tube([[x + Math.cos(a) * h * 0.03, y + h * 0.045, z + Math.sin(a) * h * 0.03], [x + Math.cos(a) * l * 0.7, terrainHeight(x + Math.cos(a) * l * 0.7, z + Math.sin(a) * l * 0.7) + 0.04, z + Math.sin(a) * l * 0.7], [x + Math.cos(a) * l * 1.3, terrainHeight(x + Math.cos(a) * l, z + Math.sin(a) * l) - 0.15, z + Math.sin(a) * l * 1.3]], h * 0.018, h * 0.006, 6, 6); }
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + r(), l = h * 0.11; m.tube([[x + Math.cos(a) * h * 0.03, y + h * 0.045, z + Math.sin(a) * h * 0.03], [x + Math.cos(a) * l * 0.7, ground(x + Math.cos(a) * l * 0.7, z + Math.sin(a) * l * 0.7) + 0.04, z + Math.sin(a) * l * 0.7], [x + Math.cos(a) * l * 1.3, ground(x + Math.cos(a) * l, z + Math.sin(a) * l) - 0.15, z + Math.sin(a) * l * 1.3]], h * 0.018, h * 0.006, 6, 6); }
   solid(x, z, y - 0.4, y + h * 0.6, h * girth * 1.2);
   const crown = [x + lean[0] * h * 0.8, y + h * 0.66, z + lean[1] * h * 0.8, h * 0.62];
   const leaf = (p, s, k = 1) => { const g = (0.84 + 0.30 * r()) * k; pads.push({ pos: p.toArray(), scale: s, seed: r(), variant: Math.floor(r() * 3), flat, crown, tint: tint.map((c, i) => c * g * (i === 1 ? 0.9 + 0.2 * r() : 1)) }); };
@@ -42,7 +44,7 @@ function tree(m, pads, solid, { x, z, h, lean = [0, 0], limbs = 7, reach = 0.55,
 }
 
 /** A round shrub sitting on the ground. */
-function bush(pads, x, z, s, seed, tint, cell) {
+export function bush(pads, x, z, s, seed, tint, cell) {
   const r = rng(seed), y = terrainHeight(x, z), crown = [x, y + s * 0.35, z, s * 1.2];
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4 + seed, d = i ? s * 0.62 : 0, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, g = 0.85 + 0.3 * r();
@@ -206,7 +208,7 @@ void main(){
 }
 `;
 let reedMaterial;
-function planted(geometry, places) {
+export function planted(geometry, places) {
   reedMaterial ??= new THREE.ShaderMaterial({ uniforms: { ...U, uLamps: lampUniform, uDusk: duskUniform }, vertexShader: reedVert, fragmentShader: reedFrag, side: THREE.DoubleSide });
   const mesh = new THREE.InstancedMesh(geometry, reedMaterial, places.length), m = new THREE.Matrix4();
   places.forEach(([x, y, z, s, a], i) => mesh.setMatrixAt(i, m.compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a), V(s, s, s))));

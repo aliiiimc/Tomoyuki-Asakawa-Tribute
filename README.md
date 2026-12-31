@@ -5,13 +5,18 @@
 Un hommage interactif à l'album **Endless Tide** de Tomoyuki Asakawa (朝川朋之).
 Une seule mer de nuit, rendue en direct avec Three.js, qui change d'âme au fil des
 huit morceaux. Le paysage est celui de la pochette : la colline en diagonale, les pins,
-la traînée de lumière. Au large, un volcan enneigé répond à Hokusai ; au-dessus, de vrais
-nuages passent devant la lune ou le soleil, et la mer les reflète.
+la traînée de lumière. Au large, un volcan enneigé, seul sur la mer, répond à Hokusai ;
+partout ailleurs l'eau va jusqu'au ciel. De vrais nuages passent devant la lune ou le
+soleil, et la mer les reflète.
 
 Sur la même île, à l'abri derrière la colline, un second album : **Dream** (夢, 2002), plus
 doux et plus aquatique. Une lagune tiède avec **une saison sur chaque rive**, un hamac, une
 harpe posée sur l'eau dont on peut jouer, une barque. On choisit son album à l'entrée, et on
 passe de l'un à l'autre à tout moment, à pied ou par le panneau **Albums** (`N`).
+
+Derrière les collines, un sentier descend vers **une autre mer**, blanche et bleue, où l'on
+n'entend que les vagues et un peu de vent : la grève blanche (白い渚), faite d'après
+*プリオシンの浜辺* (« La plage du Pliocène ») de Ken-ichiro Isoda.
 
 Le concept complet (arc, partition visuelle, direction artistique) est dans
 [`docs/concept.md`](docs/concept.md).
@@ -41,13 +46,16 @@ avec `npm test`.
 Tout est calculé en direct, sans aucune image ni modèle importé :
 
 - **La mer** : houle en huit bandes, rides de vent au pixel, chemin de lumière physique,
-  reflets de l'île, des montagnes et des nuages, crêtes translucides, lagon et écume.
+  reflets de l'île, du volcan et des nuages, crêtes translucides, lagon et écume.
 - **Le ciel** : cumulus volumétriques et cirrus, halo, Voie lactée, étoile filante de temps
   en temps. La lune devient soleil selon l'humeur (`sun`).
-- **Les montagnes** : un cône à la Fuji et des chaînes sculptées par une vraie simulation
-  d'érosion (`npm run bake:mountains`, une trentaine de secondes, résultat livré avec le
-  site). Neige dans les couloirs, forêts sur les éperons, brume en bas, et un horizon
-  laissé ouvert sous la lumière.
+- **L'horizon** : un seul cône, à la Fuji, et trois groupes d'îlots bas, sculptés par une
+  vraie simulation d'érosion (`npm run bake:mountains`, une dizaine de secondes, résultat
+  livré avec le site). Tout le reste, et le sud entier, n'est que la mer.
+- **La grève blanche** : un vallon de *susuki* argentés, du sable de cristal qui scintille
+  grain par grain, un haut-fond du lait au turquoise puis au bleu, des aiguilles de roche
+  blanche coiffées de pins, une barque, un bois flotté, des goélands qui s'envolent quand on
+  approche, et des pas qui s'impriment dans le sable.
 - **L'île** : ombres portées, herbe brin à brin où passent les rafales, pins *kuromatsu*
   en plateaux, grand cerisier en fleur, hydrangéas, falaises, mouettes et pétales au vent.
 - **Le jardin d'eau** : une lagune peu profonde dont on voit le fond, lotus et nénuphars,
@@ -67,6 +75,9 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 - **Listen with the album** : le lecteur YouTube joue l'album choisi, et le paysage suit
   la musique en temps réel (humeurs, caméra, titres, murmures). Si la vidéo est
   indisponible, le site bascule tout seul sur le mode sans musique.
+- **Le silence de la grève** : en descendant, la météo de l'album s'efface, puis sa musique,
+  et tout revient en remontant. On peut s'asseoir sur le bois flotté, lire la plaque de
+  porcelaine et chercher trois noix vieilles d'un million d'années.
 - **Explore the coast (mode jouable)** : déambuler librement en première personne sur
   une **côte 3D continue** : criques, falaises, jetée, colline aux pins, chemin *Michi*
   (`道`), jardin et maison côtière, jusqu'aux récifs sous-marins. Le relief sur lequel
@@ -133,8 +144,10 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | Fichier | Contenu |
 |---|---|
 | `src/world/terrain.js` | relief continu jusque sous l'eau, surface de collision, biomes, chemin *Michi* et points de repère |
-| `src/world/mountains.js` | le volcan et les chaînes à l'horizon : roche, neige, forêts, lumière |
-| `tools/bake-mountains.mjs` | l'érosion qui sculpte ces chaînes ; écrit `src/data/ranges.js` |
+| `src/world/mountains.js` | le volcan et les îlots à l'horizon : roche, neige, forêts, lumière |
+| `tools/bake-mountains.mjs` | l'érosion qui les sculpte ; écrit `src/data/ranges.js` |
+| `src/world/whiteShore.js` | la grève blanche : vallon, ligne d'eau, haut-fond, rochers, où commence le silence |
+| `src/world/whiteCraft.js`, `gulls.js`, `footprints.js` | ce qu'on y trouve : aiguilles, barque, bois flotté, plantes, goélands, traces de pas |
 | `src/world/grassField.js` | l'herbe autour du regard |
 | `src/render/*` | nuages, ombres, reflets, adaptation à la machine |
 | `src/world/foliage.js`, `botany.js`, `coastalCraft.js` | pins, cerisier, fleurs, jardin et balançoire, jetée, repères et collisions des décors |
@@ -164,4 +177,5 @@ scène est une interprétation originale, calculée en direct.
 Sources : Discogs (release 11622151), Rate Your Music, Album of The Year, Last.fm,
 Wikipédia (ja) « 朝川朋之 », Face Music, Akiyama Music, CDJournal. Pour *Dream* : VGMdb
 (album 78561), Della (DLDH-1846), Billboard Japan, CDJournal, Tower Records Japan,
-Amazon.co.jp, CDJapan.
+Amazon.co.jp, CDJapan. Pour la grève blanche : We Are Busy Bodies et Tobira Records (réédition
+2025 de *Beach of the Pliocene*), et *Train de nuit dans la Voie lactée* de Kenji Miyazawa.

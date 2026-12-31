@@ -105,20 +105,22 @@ void main(){
   vec3 wave = surface(p, dist * 0.16, smoothstep(0.0, 9.0, -bed));
   // Then four crossing trains of wind waves, from 40 m down to a hand's width.
   // The mip chain fades each of them out before it can shimmer.
-  vec4 a = texture2D(uSeaDetail, p / 41.0 + t * vec2(0.004, -0.031));
-  vec4 b = texture2D(uSeaDetail, vec2(0.83 * p.x + 0.56 * p.y, 0.83 * p.y - 0.56 * p.x) / 17.3 + t * vec2(-0.017, -0.052) + 0.03 * a.rg);
-  vec4 c = texture2D(uSeaDetail, vec2(0.91 * p.x - 0.42 * p.y, 0.91 * p.y + 0.42 * p.x) / 5.9 + t * vec2(0.031, -0.113) + 0.05 * b.rg);
-  vec4 d = texture2D(uSeaDetail, p.yx * vec2(1.0, -1.0) / 1.83 + t * vec2(-0.21, 0.13) + 0.08 * c.rg);
-  vec4 cat = texture2D(uSeaDetail, p / 610.0 + t * vec2(0.0011, -0.0031));
-  vec4 big = texture2D(uSeaDetail, vec2(0.7 * p.x + 0.71 * p.y, 0.7 * p.y - 0.71 * p.x) / 167.0 + t * vec2(0.002, -0.011));
+  vec2 pw = seaward(p);
+  float face = p.y > 132.0 ? -1.0 : 1.0, pale = paleSea(p);
+  vec4 a = texture2D(uSeaDetail, pw / 41.0 + t * vec2(0.004, -0.031));
+  vec4 b = texture2D(uSeaDetail, vec2(0.83 * pw.x + 0.56 * pw.y, 0.83 * pw.y - 0.56 * pw.x) / 17.3 + t * vec2(-0.017, -0.052) + 0.03 * a.rg);
+  vec4 c = texture2D(uSeaDetail, vec2(0.91 * pw.x - 0.42 * pw.y, 0.91 * pw.y + 0.42 * pw.x) / 5.9 + t * vec2(0.031, -0.113) + 0.05 * b.rg);
+  vec4 d = texture2D(uSeaDetail, pw.yx * vec2(1.0, -1.0) / 1.83 + t * vec2(-0.21, 0.13) + 0.08 * c.rg);
+  vec4 cat = texture2D(uSeaDetail, pw / 610.0 + t * vec2(0.0011, -0.0031));
+  vec4 big = texture2D(uSeaDetail, vec2(0.7 * pw.x + 0.71 * pw.y, 0.7 * pw.y - 0.71 * pw.x) / 167.0 + t * vec2(0.002, -0.011));
   // Cat's paws: patches where the breeze touches the water, slicks between.
   float breeze = mix(0.58, 1.30, smoothstep(0.30, 0.72, cat.b * 0.65 + big.b * 0.35));
   // The lagoon only knows the breath of the wind, never the swell.
   float still = stillAt(p);
-  float rough = (0.115 + 0.20 * uChop + 0.05 * uWind) * breeze * (1.0 - 0.45 * shoal) * mix(1.0, 0.26 + 0.34 * uWind, still);
+  float rough = (0.115 + 0.20 * uChop + 0.05 * uWind) * breeze * (1.0 - 0.45 * shoal) * mix(1.0, 0.26 + 0.34 * uWind, still) * (1.0 - 0.30 * pale);
   vec2 slope = wave.yz;
-  slope += ((a.rg - 0.5) * 1.05 + (b.rg - 0.5) * vec2(1.0) + (c.rg - 0.5) * 0.92 + (d.gr - 0.5) * 0.62) * rough * 2.0;
-  slope += (big.rg - 0.5) * 0.34 * rough;
+  slope += vec2(1.0, face) * ((a.rg - 0.5) * 1.05 + (b.rg - 0.5) * vec2(1.0) + (c.rg - 0.5) * 0.92 + (d.gr - 0.5) * 0.62) * rough * 2.0;
+  slope += vec2(1.0, face) * (big.rg - 0.5) * 0.34 * rough;
   float ring = rippleSlope(p, dist, slope);
   vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
   vec3 col;
@@ -151,6 +153,15 @@ void main(){
     float thin = max(crest + 0.25, 0.0) * (0.22 + 1.5 * toward) * smoothstep(0.02, 0.34, length(slope));
     vec3 body = uWaterDeep * (0.72 + 0.34 * a.b + 0.36 * big.b);
     body += lagoon * (0.10 + 0.13 * cat.b + 1.05 * shoal * shoal + 0.75 * thin * min(uWaveHeight, 1.6));
+    if (pale > 0.0){
+      // Over crystal sand the light goes down, turns, and comes back blue: milk
+      // at the edge, then aquamarine, then a blue with nothing in it.
+      vec3 milk = vec3(0.290, 0.575, 0.585), aqua = vec3(0.045, 0.370, 0.450), azure = vec3(0.008, 0.145, 0.330);
+      vec3 clear = mix(milk, aqua, smoothstep(0.15, 1.9, depth));
+      clear = mix(clear, azure, smoothstep(1.8, 9.0, depth)) * day * (0.86 + 0.20 * cat.b + 0.10 * a.b);
+      clear += aqua * day * 0.55 * thin;
+      body = mix(body, clear, pale);
+    }
     col = mix(body, reflected, fresnel);
 
     // Every facet that happens to face half-way to the moon flashes: a
@@ -188,12 +199,14 @@ void main(){
     float cycle = depth * 0.62 + t * 0.155 + a.b * 0.62 + 0.20 * b.b;
     float saw = fract(cycle), set = 0.45 + 0.55 * hash12(vec2(floor(cycle), 3.1));
     float surf = (1.0 - smoothstep(0.35, 2.9, depth)) * smoothstep(0.03, 0.22, depth) * set;
+    // On the pale shelf the waves only fold twice: over the bar, and on the sand.
+    surf *= mix(1.0, (1.0 - smoothstep(0.10, 0.62, depth)) + 0.42 * smoothstep(0.62, 0.90, depth) * (1.0 - smoothstep(0.95, 1.30, depth)) * smoothstep(0.42, 0.66, cat.b * 0.5 + big.b * 0.5), pale);
     float front = smoothstep(0.0, 0.035, saw) * exp(-saw * 8.5);
     float trail = exp(-saw * 2.7);
     float lace = smoothstep(0.62 - 0.44 * trail, 0.96 - 0.22 * trail, bubbles + 0.10);
     float foam = surf * (front * (0.55 + 0.45 * bubbles) * 1.25 + lace * trail * 0.80);
     foam += (edge + contact) * (0.26 + 0.86 * smoothstep(0.24, 0.66, bubbles));
-    float turning = crest + 0.42 * (a.b + b.b - 1.0) + 0.9 * dot(slope, vec2(0.1, 0.5));
+    float turning = crest + 0.42 * (a.b + b.b - 1.0) + 0.9 * dot(slope, vec2(0.1, 0.5 * face));
     float caps = smoothstep(0.62, 1.12, turning) * smoothstep(0.85, 2.3, uWaveHeight * (0.7 + 0.5 * uChop));
     foam += caps * (0.30 + 0.90 * smoothstep(0.28, 0.72, bubbles));
     foam += 0.34 * smoothstep(0.30, 1.0, turning) * smoothstep(1.0, 2.6, uWaveHeight) * smoothstep(0.46, 0.80, veil);
@@ -201,7 +214,7 @@ void main(){
     vec3 foamLight = uSkyHorizon * 0.46 + uSkyTop * 0.32 + uMoonColor * 0.34 * power + uGlow * 0.10;
     col = mix(col, foamLight * (0.80 + 0.25 * bubbles), foam * 0.90);
 
-    alpha = 1.0 - exp(-depth * mix(0.42, 0.17, still) / max(0.30, V.y)) * (1.0 - fresnel) * (1.0 - foam);
+    alpha = 1.0 - exp(-depth * mix(mix(0.42, 0.17, still), 0.34, pale) / max(0.30, V.y)) * (1.0 - fresnel) * (1.0 - foam);
     alpha *= smoothstep(0.0, 0.05, depth);
     col += (uWaterLight * 0.58 + uGlow * 0.24) * ring;
     // Hanaikada: what the trees let go of gathers in rafts on the still water.

@@ -1,4 +1,5 @@
 import { LANDMARKS, TRAILS, PIER_POS, clamp, terrainHeight } from '../world/terrain.js';
+import { atWhiteShore } from '../world/whiteShore.js';
 import { BRIDGE, CHERRY, GARDEN_TRAILS, PLANKS, STAGE, STALL, VERANDA, nearGarden } from '../world/lagoon.js';
 
 // Small charts of the playable mesh, generated lazily. World x points right,
@@ -6,11 +7,11 @@ import { BRIDGE, CHERRY, GARDEN_TRAILS, PLANKS, STAGE, STALL, VERANDA, nearGarde
 // one, the water garden twice and a half as large on the other.
 const W = 400, H = 268;
 const CHARTS = {
-  island: { scale: 1.55, x: -45, z: 36, step: 8, bar: 50 },
+  island: { scale: 1.55, x: -45, z: 48, step: 8, bar: 50 },
   lagoon: { scale: 0.42, x: 128, z: 82, step: 1.5, bar: 20 },
 };
 const label = {
-  beach: 'Pier', path: 'Michi', hill: 'Bench', garden: 'Swing', room: 'House', deep: 'Deep',
+  beach: 'Pier', path: 'Michi', hill: 'Bench', garden: 'Swing', room: 'House', white: 'White shore', deep: 'Deep',
   veranda: 'Veranda', maples: 'Falls', stall: 'Flowers', harp: 'Harp', cherry: 'Cherry', bridge: 'Bridge',
 };
 const SHORE = [176, 181, 149], WATER = [24, 52, 64], LAND = [53, 76, 66];
@@ -60,6 +61,7 @@ export function createWayfinder(player, house, foliage) {
     ['cherry', CHERRY],
     ['bridge', BRIDGE],
     ['maples', { x: 91.5, z: 88 }],
+    ['white', { x: 20, z: 191 }],
   ]);
   const points = LANDMARKS.map(({ id, region = 'coast', pos: [x, y, z] }) => {
     const at = anchors.get(id) || { x, y, z };
@@ -122,7 +124,7 @@ export function createWayfinder(player, house, foliage) {
     for (const point of names) {
       const [x, z] = project(point.x, point.z);
       const ink = point === target ? '#ffe39c' : '#fff5dc';
-      const alignLeft = ['beach', 'path', 'bridge', 'lagoon'].includes(point.id);
+      const alignLeft = ['beach', 'path', 'bridge'].includes(point.id);
       const offset = alignLeft ? -9 : 9;
       ctx.beginPath();
       ctx.arc(x, z, point === target ? 5 : 3, 0, 2 * Math.PI);
@@ -144,7 +146,8 @@ export function createWayfinder(player, house, foliage) {
     const nearest = points.reduce((a, b) => to(a) < to(b) ? a : b);
     const current = LANDMARKS.find(lm => lm.id === nearest.id);
     const garden = nearGarden(p.x, p.z);
-    let name = player.swimming ? garden ? 'Lagoon' : 'Open sea' : to(nearest) < (garden ? 14 : 45) ? current.label : garden ? 'Water garden' : 'Coast';
+    const white = atWhiteShore(p.x, p.z) > 0.35;
+    let name = white ? player.swimming ? 'Pale sea' : 'The White Shore' : player.swimming ? garden ? 'Lagoon' : 'Open sea' : to(nearest) < (garden ? 14 : 45) ? current.label : garden ? 'Water garden' : 'Coast';
     let detail = player.swimming && depth > 0.5 ? Math.round(depth) + ' m deep' : 'Places';
     let angle = yaw;
     if (target) {

@@ -1,4 +1,4 @@
-// Sculpts the far ranges and writes src/data/ranges.js.
+// Sculpts the far lands and writes src/data/ranges.js.
 //
 //   node tools/bake-mountains.mjs [--preview heights.f32]
 //
@@ -11,7 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { RANGES } from '../src/world/ranges.js';
 
-const { R0, R1, PEAK, FUJI, STEP, width: W, height: H } = RANGES;
+const { R0, R1, PEAK, FUJI, ISLES, STEP, width: W, height: H } = RANGES;
 const HALF = 10200; // half the side of the simulated square, in metres
 
 // ---------------------------------------------------------------- noise
@@ -43,19 +43,23 @@ const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4
 const fujiA = (FUJI.azimuth * Math.PI) / 180;
 const fuji = [FUJI.distance * Math.sin(fujiA), -FUJI.distance * Math.cos(fujiA)];
 
+const isles = ISLES.map(([azimuth, distance, width, height]) => {
+  const a = (azimuth * Math.PI) / 180;
+  return [distance * Math.sin(a), -distance * Math.cos(a), width, height];
+});
+// No range closes the horizon. Only the isles rise, each from its own shoal.
 function uplift(x, y) {
-  const r = Math.hypot(x, y), az = (Math.atan2(x, -y) * 180) / Math.PI;
-  const wx = (fbm(x * 0.00036 + 3, y * 0.00036) - 0.5) * 1900, wy = (fbm(x * 0.00036 + 40, y * 0.00036 + 7) - 0.5) * 1900;
-  const q = Math.hypot(x + wx, y + wy);
-  // The ranges part at the bearing of the moon and leave the horizon open.
-  const side = smooth(36, 74, Math.abs(az + 3));
-  const bell = (c, w) => Math.exp(-(((q - c) / w) ** 2));
-  const crest = 0.30 + 1.15 * smooth(0.22, 0.80, 0.7 * noise(x * 0.00058 + 11, y * 0.00058 + 5) + 0.3 * noise(x * 0.0015 + 3, y * 0.0015 + 8));
-  const main = side * bell(5050, 1400) * crest;
-  const back = smooth(44, 84, Math.abs(az + 3)) * bell(7700, 900) * 1.15 * (0.5 + 0.8 * noise(x * 0.0005, y * 0.0005 + 31));
-  const foothills = side * bell(3650, 420) * 0.34 * smooth(0.36, 0.7, noise(x * 0.0011 + 5, y * 0.0011));
-  const islands = smooth(13, 24, Math.abs(az + 3)) * bell(8300, 520) * 0.42 * smooth(0.4, 0.75, noise(x * 0.0009 + 71, y * 0.0009));
-  return Math.max(main, back, foothills, islands);
+  let up = 0;
+  for (const [cx, cy, width, height] of isles) {
+    const dx = x - cx, dy = y - cy;
+    if (Math.hypot(dx, dy) > 4 * width) continue;
+    // Longer across the line of sight, and never round.
+    const l = Math.hypot(cx, cy), across = (dx * -cy + dy * cx) / l, along = (dx * cx + dy * cy) / l;
+    const warp = 0.75 + 0.9 * (fbm(x * 0.0017 + 11, y * 0.0017 + 5) - 0.5);
+    const q = Math.hypot(across / 1.5, along) / (width * warp);
+    up = Math.max(up, height * Math.exp(-q * q) * (0.62 + 0.8 * noise(x * 0.0042 + 71, y * 0.0042)));
+  }
+  return up;
 }
 function cone(x, y) {
   const dx = x - fuji[0], dy = y - fuji[1], a = Math.atan2(dy, dx);

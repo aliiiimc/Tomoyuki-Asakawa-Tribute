@@ -95,6 +95,30 @@ sans quitter l'eau.
   à l'oreille, donc les scènes suivent de longues phrases sans prétendre tomber sur une note.
   On a trouvé très peu d'avis d'auditeurs sur ce disque, et le site le dit au lieu d'en inventer.
 
+## La grève blanche
+
+> *プリオシンの浜辺*, « La plage du Pliocène » · Ken-ichiro Isoda (磯田健一郎), 1990.
+
+L'île était cernée de montagnes : belles, mais elles disaient qu'il y avait une fin. Il n'en
+reste qu'une, le cône de Hokusai. À la place des collines du sud, un vallon s'ouvre et
+descend vers **une autre mer** : plus blanche, plus bleue, tournée vers un horizon vide.
+
+- **Le fil** : le titre du disque vient de *Train de nuit dans la Voie lactée* de Kenji
+  Miyazawa. Deux garçons y trouvent une berge de roche blanche où chaque grain de sable est
+  un cristal avec « un petit feu qui brûle dedans », une plaque de porcelaine au nom de
+  *Pliocene Coast*, et un savant qui déterre des noix vieilles de plus d'un million d'années.
+  Tout cela est sur la grève.
+- **Le lieu** : Jōdogahama (浄土ヶ浜), « la plage de la Terre pure », dans l'Iwate natal de
+  Miyazawa. Aiguilles pâles coiffées de pins, eau immobile, goélands à queue noire. Les
+  rochers restent d'un seul côté : le reste de l'horizon appartient à la mer.
+- **L'heure** : quelle que soit celle de l'album, il y fait toujours la même fin de matinée,
+  ou la même nuit claire. C'est un souvenir, pas une saison.
+- **Le silence** : pas de harpe, pas d'album, pas même un cri d'oiseau. De petites vagues qui
+  arrivent une à une, un souffle de vent. Les pas ne s'entendent pas : ils s'écrivent.
+  Quelqu'un est venu avant ; ses traces vont jusqu'à l'eau.
+- **Au cinéma** : trois passages dans *Endless Tide*, l'invitation (1), l'été dont on se souvient (4) et
+  la nuit étoilée du dernier morceau (8).
+
 ## Direction artistique : impressionnisme nocturne
 
 - **Whistler**, *Nocturne: Blue and Silver* — palette bleu/argent/vert sombre, brume.

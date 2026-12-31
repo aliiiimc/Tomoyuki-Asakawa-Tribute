@@ -25,6 +25,8 @@ import { createTerrain, terrainHeight, LANDMARKS } from './world/terrain.js';
 import { createFoliage } from './world/foliage.js';
 import { createGarden } from './world/garden.js';
 import { nearGarden, stillness } from './world/lagoon.js';
+import { createWhiteShore } from './world/whiteCraft.js';
+import { atWhiteShore } from './world/whiteShore.js';
 import { createHouse } from './world/house.js';
 import { createWayfinder } from './ui/wayfinder.js';
 import { createPlayerController } from './player/controller.js';
@@ -64,6 +66,7 @@ const ocean = createOcean({ lowPower, mirror });
 const terrain = createTerrain({ lowPower });
 const foliage = createFoliage({ lowPower });
 const garden = createGarden({ lowPower });
+const shore = createWhiteShore({ lowPower });
 const house = createHouse(PR);
 const weather = createWeather(PR);
 const lights = createLights(PR);
@@ -78,6 +81,7 @@ scene.add(
   terrain,
   foliage.group,
   garden.group,
+  shore.group,
   house.group,
   weather.group,
   lights.group,
@@ -172,12 +176,17 @@ const player = createPlayerController({
   house,
   foliage,
   garden,
+  shore,
   home,
   onStep: (surf, strength) => {
+    if (surf === 'sand') shore.prints.step(player.position, player.yaw);
     if (generatedSound) audio.playStep(surf, strength);
   },
-  onInteract: (kind) => {
-    if (kind === 'swing') {
+  onInteract: (kind, place) => {
+    if (kind === 'driftwood') ui.toast('Nothing but the waves', 2600);
+    else if (kind === 'walnut') ui.toast(WALNUT_WORDS[shore.find(place.id) - 1], 6400);
+    else if (kind === 'sign') ui.toast('“Pliocene Coast”, on smooth porcelain. The name is from Miyazawa’s galactic railroad.', 6000);
+    else if (kind === 'swing') {
       if (generatedSound) [0.42, 0.58, 0.72].forEach((h, i) => setTimeout(() => audio.pluck(h, 0.45), i * 160));
       ui.toast('The swing sways in the breeze', 2000);
     } else if (kind === 'chair') {
@@ -204,6 +213,11 @@ const player = createPlayerController({
 function home() {
   return LANDMARKS.find((lm) => lm.id === album.home);
 }
+const WALNUT_WORDS = [
+  'A walnut, long and pointed. It has been stone for more than a million years.',
+  'Another one. There were trees here once, before the sea.',
+  'The third. In the story a scholar holds one up and says it is really quite recent.',
+];
 const regionOf = (p) => (nearGarden(p.x, p.z) ? 'garden' : 'coast');
 const nearby = new THREE.Vector3();
 const harpist = createHarpist({
@@ -283,6 +297,29 @@ function updateSleep(dt) {
     snap = true;
     ui.toast(`You slept a little. ${next.season}, already.`, 5200);
   }
+}
+
+// The white shore keeps its own hour and its own silence. Going down to it on
+// foot, the weather of the album is left behind little by little, then its
+// music, and all of it is there again on the way back.
+let away = 0, hushed = 0;
+const refuge = newMood(), before = new THREE.Vector3();
+function updateRefuge(dt, jump) {
+  const goal = explore && phase === 'journey' && !free ? atWhiteShore(player.position.x, player.position.z) : 0;
+  // Carried there from Places, one arrives in it at once.
+  if (before.distanceToSquared(player.position) > 144) jump = true;
+  before.copy(player.position);
+  away = jump ? goal : away + (goal - away) * (1 - Math.exp(-dt * 0.8));
+  if (away < 0.002) away = 0;
+  if (Math.abs(away - hushed) > 0.01 || (away === 0 && hushed > 0)) {
+    hushed = away;
+    clock.setVolume(mix.album * (1 - hushed) ** 2);
+  }
+  audio.setShore(away);
+  if (!away) return;
+  const day = THREE.MathUtils.smoothstep(target.sun, 0.15, 0.55);
+  lerpMood(refuge, copyMood(tmpMood, preset('nagisaNight')), preset('nagisa'), day);
+  lerpMood(target, copyMood(tmpMood, target), refuge, away);
 }
 
 // Whoever wanders over to the other record's shore hears about it.
@@ -367,7 +404,7 @@ const ui = createUI({
   onMix: (id, value) => {
     if (id === 'album') {
       mix.album = value;
-      clock.setVolume(value);
+      clock.setVolume(value * (1 - hushed) ** 2);
     } else {
       audio.setLevel(id, value);
       if (!generatedSound && value > 0) setSound(true);
@@ -795,6 +832,7 @@ function frame(now) {
       snapCam = true;
     }
   }
+  updateRefuge(dt, snap);
   if (forced.mood) copyMood(target, preset(forced.mood));
   if (forced.shot && SHOTS[forced.shot]) {
     const fs = SHOTS[forced.shot];
@@ -805,7 +843,9 @@ function frame(now) {
   }
 
   // smoothing
-  const km = snap ? 1 : 1 - Math.exp(-dt * (free ? 1.6 : 2.5));
+  // A cut to another hour of the day brings its light with it.
+  const other = snapCam && Math.abs(target.moonAzim - mood.moonAzim) > 25;
+  const km = snap || other ? 1 : 1 - Math.exp(-dt * (free ? 1.6 : 2.5));
   const kc = snap || snapCam ? 1 : 0;
   lerpMood(mood, copyMood(tmpMood, mood), target, km);
   if (kc === 1) {
@@ -816,7 +856,7 @@ function frame(now) {
     flight.pos.set(0, 0, 0);
     flight.target.set(0, 0, 0);
     flight.fov = flight.roll = 0;
-    if (snap) clouds.reset();
+    if (snap || other) clouds.reset();
   } else {
     const omega = free ? 1.5 : 3.2;
     springVec(shot.pos, flight.pos, shotTarget.pos, omega, dt);
@@ -902,6 +942,7 @@ function frame(now) {
 
   foliage.update(dt, mood, elapsed, camera.position, explore);
   garden.update(dt, mood, elapsed, camera, explore);
+  shore.update(dt, elapsed, camera.position, explore);
   updateSleep(dt);
   updateInvite(dt);
   house.update && house.update(elapsed, mood);
@@ -913,7 +954,7 @@ function frame(now) {
   mountains.visible = U.uUnderwater.value < 1;
 
   // --- automatic harp rings & generated harp
-  if (phase !== 'intro' && !under) {
+  if (phase !== 'intro' && !under && away < 0.5) {
     const rate = mood.ripples * 0.42;
     if (Math.random() < rate * dt) {
       const d = 30 + Math.random() * 220;
@@ -924,8 +965,8 @@ function frame(now) {
   const improvising = phase === 'journey' && clock.mode === 'drift' && clock.playing && generatedSound && !free;
   if (improvising && album.region === 'garden') {
     // The harp of the garden plays by itself, and is silent while someone is at it.
-    if (!harpist.busy && player.sitting !== 'harp') reverie.tick(dt, trackAt(t).n);
-  } else if (improvising) {
+    if (away < 0.3 && !harpist.busy && player.sitting !== 'harp') reverie.tick(dt, trackAt(t).n);
+  } else if (improvising && away < 0.3) {
     noteTimer -= dt;
     if (noteTimer <= 0) {
       const busy = 0.1 + mood.ripples * 0.45 + mood.sparks * 0.3 + mood.fireflies * 0.3 + mood.falling * 1.2 + mood.flute * 0.2;
@@ -1019,7 +1060,7 @@ function frame(now) {
 setInterval(() => ui.refreshScore(), 1000);
 
 window.__tide = {
-  garden, harpist, ui, audio, clock,
+  garden, shore, harpist, ui, audio, clock,
   get album() { return album; },
   playAlbum, SHOTS, U, mood, camera, lights, renderer, scene, player, post, governor, clouds, shadows, mirror,
   seek: (s) => (clock.seek(s), (snap = true)),

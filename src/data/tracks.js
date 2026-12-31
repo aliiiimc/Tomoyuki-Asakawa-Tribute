@@ -26,7 +26,9 @@ export const TRACKS = [
     moods: [
       [0, 'veil', 0],
       [0.5, 'spring', 11],
-      [140, 'hope', 50],
+      [128, 'hope', 12],
+      [150, 'nagisa', 0],
+      [194, 'hope', 0],
       [290, 'spring', 50],
     ],
     shots: [
@@ -35,8 +37,8 @@ export const TRACKS = [
       [70, 'pineFrame', 0],
       [100, 'beach', 0],
       [128, 'foam', 0],
-      [150, 'beachLeft', 0],
-      [174, 'garden:far', 6],
+      [150, 'white:descent', 0],
+      [174, 'white:shore', 0],
       [194, 'garden:wide', 0],
       [212, 'drift', 6],
       [242, 'skim', 0],
@@ -158,6 +160,7 @@ export const TRACKS = [
     moods: [
       [0, 'memory', 26],
       [160, 'tears', 40],
+      [242, 'nagisa', 0],
     ],
     shots: [
       [0, 'hill', 0],
@@ -171,7 +174,7 @@ export const TRACKS = [
       [165, 'garden:canopy', 5],
       [188, 'garden:swing', 0],
       [215, 'tearsShot', 6],
-      [242, 'beach', 0],
+      [242, 'white:water', 0],
     ],
     whispers: [
       [70, 'You were small. The evening was long.', 8],
@@ -306,7 +309,9 @@ export const TRACKS = [
     credit: 'Flute — 相馬充 Mitsuru Sōma · Cello — 堀沢真己 Masami Horisawa',
     moods: [
       [0, 'winter', 26],
-      [182, 'starlight', 42],
+      [150, 'starlight', 40],
+      [190, 'nagisaNight', 0],
+      [215, 'starlight', 0],
       [292, 'epilogue', 22],
     ],
     shots: [
@@ -317,7 +322,7 @@ export const TRACKS = [
       [100, 'room:window', 5],
       [120, 'path:walk', 5],
       [150, 'starsWide', 6],
-      [190, 'pineLook', 0],
+      [190, 'white:horizon', 0],
       [215, 'backHill', 0],
       [240, 'horizon', 0],
       [272, 'cover', 44],

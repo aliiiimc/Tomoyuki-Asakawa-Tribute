@@ -4,6 +4,7 @@ import {
   GARDEN_POS, GARDEN_Y, HOUSE_POS, HOUSE_FLOOR_Y, PATH_SAMPLES,
 } from '../world/terrain.js';
 import { WATER_SHOTS } from './waterShots.js';
+import { DINGHY, SPIRES, whiteZ } from '../world/whiteShore.js';
 
 // Unified camera vocabulary across the single coastal island:
 // Open sea lies toward -z; the iconic pine hill rises on the right; the sandy bay curves
@@ -40,6 +41,9 @@ const gAt = (dx, dz, eye = 1.5) => {
   return [x, terrainHeight(x, z) + eye, z];
 };
 const SW = [GARDEN_POS.x + 4.8, GARDEN_Y + 2.2, GARDEN_POS.z - 1.6];
+
+// Helper: eye at a given height over the ground, or over the water
+const on = (x, z, eye) => [x, Math.max(0, terrainHeight(x, z)) + eye, z];
 
 export const SHOTS = {
   // --- The sea & iconic album cover
@@ -80,6 +84,13 @@ export const SHOTS = {
   hillTop: { pos: [top.x - 1, top.y + 3.0, top.z + 3], target: [top.x - 40, 0, top.z - 70], fov: 56, to: { pos: [top.x - 2, top.y + 2.6, top.z + 1], target: [top.x - 50, 0, top.z - 80] } },
   cliffBelow: { pos: [8, 1.8, -40], target: [16, 26, 4], fov: 54, roll: -5, to: { pos: [4, 1.8, -44] } },
   backHill: { pos: [-40, 3, -150], target: [15, 20, 12], fov: 40, to: { pos: [-32, 3, -146] } },
+
+  // --- The white shore, behind the hills
+  'white:descent': { pos: on(6.4, 111, 1.7), target: [17, 3.5, 214], fov: 50, to: { pos: on(12.4, 127, 1.75), target: [16, 3.0, 216] } },
+  'white:shore': { pos: on(24, 183, 1.75), target: [3, 4.4, 246], fov: 52, to: { pos: on(21, 188, 1.7), target: [1, 4.4, 246] } },
+  'white:water': { pos: [36, 1.25, whiteZ(36) + 1.5], target: [SPIRES[1][0] + 4, 5.0, SPIRES[1][1]], fov: 40, to: { pos: [31, 1.2, whiteZ(31) + 2.2] } },
+  'white:boat': { pos: on(DINGHY.x + 6.2, DINGHY.z - 1.6, 1.35), target: [DINGHY.x - 12, 1.6, DINGHY.z + 8], fov: 46, to: { pos: on(DINGHY.x + 5.4, DINGHY.z - 0.4, 1.3) } },
+  'white:horizon': { pos: on(26.5, 193, 1.25), target: [22, 5.5, 300], fov: 54, to: { pos: on(25.8, 194.6, 1.22), target: [20, 6.5, 300] } },
 
   // --- Moving shots over the water
   skim: { pos: [-48, 1.4, -40], target: [-60, 1.2, -400], fov: 50, to: { pos: [-62, 1.4, -170], target: [-72, 1.2, -520] } },

@@ -119,6 +119,28 @@ export const PRESETS = {
     cloudBreak: 0.5,
   },
 
+  // The white shore: whatever the hour of the album, down there it is always
+  // the same late morning, remembered.
+  nagisa: {
+    label: 'The white shore',
+    skyTop: '#2a7ccb', skyMid: '#86c6ec', skyHorizon: '#eaf1ee', glow: '#fff0d6', moonColor: '#fff6e6',
+    waterDeep: '#0b5080', waterLight: '#fffaf0', fogColor: '#cfe2ec', land: '#0c1418',
+    moonElev: 50, moonAzim: 47, moonSize: 1.4, moonVisible: 1.0, sun: 1, sunPower: 1.75,
+    cloudCover: 0.54, cloudDark: 0.0, cloudSpeed: 0.22, cloudBreak: 0.4, glitter: 0.8, glitterWidth: 0.7,
+    waveHeight: 0.5, chop: 0.22, waveSpeed: 0.85, wind: 0.16, ripples: 0.0, petals: 0.0,
+    exposure: 0.88, saturation: 1.02, contrast: 0.98, warmth: 0.03, grain: 0.14, vignette: 0.16, paint: 0.38, bloom: 0.85, fogDensity: 0.0006,
+  },
+  // And when the album is in its night, the same sand under the moon.
+  nagisaNight: {
+    label: 'The white shore, at night',
+    skyTop: '#0a2050', skyMid: '#23528c', skyHorizon: '#86a9c4', glow: '#dfe9f4', moonColor: '#f6f4ff',
+    waterDeep: '#07304f', waterLight: '#eef4ff', fogColor: '#3c5f80', land: '#050a10',
+    moonElev: 46, moonAzim: 40, moonSize: 1.9, moonVisible: 1.0, sun: 0, sunPower: 1.5,
+    cloudCover: 0.26, cloudDark: 0.05, cloudSpeed: 0.18, stars: 0.75, glitter: 1.0, glitterWidth: 0.6,
+    waveHeight: 0.45, chop: 0.18, waveSpeed: 0.8, wind: 0.12, petals: 0.0,
+    exposure: 1.22, saturation: 1.0, contrast: 1.0, warmth: -0.03, vignette: 0.28, paint: 0.4, bloom: 0.95, fogDensity: 0.0009,
+  },
+
   hope: {
     label: 'Hopeful',
     skyTop: '#28589c',
@@ -693,7 +715,7 @@ export const COMPASS = [
 
 // Presets offered in the Score editor, in a sensible emotional order.
 export const SCORE_PALETTE = [
-  'spring', 'hope', 'joy', 'whisper', 'cascade',
+  'spring', 'hope', 'nagisa', 'joy', 'whisper', 'cascade',
   'cold', 'torrent', 'salvation', 'neutral', 'ascent', 'dark',
   'memory', 'tears', 'sorrow', 'storm',
   'vastness', 'abyss', 'deep', 'emergence', 'surface',

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createGarden } from '../src/world/garden.js';
 import { createHouse } from '../src/world/house.js';
+import { createWhiteShore } from '../src/world/whiteCraft.js';
 import { stallContacts } from '../src/world/gardenCraft.js';
 import { CRANES, FALLS, FORD, STALL, streamAxis } from '../src/world/lagoon.js';
 import { terrainHeight } from '../src/world/terrain.js';
@@ -17,7 +18,7 @@ const ctx = new Proxy(known, { get: (o, k) => o[k] ?? noop, set: () => true });
 globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
 
 // What flies, swims, drifts or hangs in a tree is meant to.
-const ALOFT = /canopy|blossom|pads|weeping|lotus|spring$|vapour|koi|wings|leaves|streamers|floating|afloat|jell|plankton|motes|boat|petals|grass|gull|contact/i;
+const ALOFT = /canopy|blossom|pads|weeping|lotus|spring$|vapour|koi|wings|leaves|streamers|floating|afloat|jell|plankton|motes|boat|petals|grass|gull|contact|footprints/i;
 const CELL = 0.12;
 const key = (x, y, z) => (Math.floor(x / CELL) + 4096) * 67108864 + (Math.floor(y / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
 
@@ -78,6 +79,10 @@ function hanging(root) {
 
 test('nothing in the water garden hangs in the air', () => {
   assert.deepEqual(hanging(createGarden({ lowPower: true }).group), []);
+});
+
+test('nothing on the white shore hangs in the air', () => {
+  assert.deepEqual(hanging(createWhiteShore({ lowPower: true }).group), []);
 });
 
 test('every lantern and bell of the house is tied to it', () => {

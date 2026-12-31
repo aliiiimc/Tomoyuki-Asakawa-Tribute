@@ -1,4 +1,4 @@
-// The lie of the far ranges, shared by the tool that sculpts them
+// The lie of the far lands, shared by the tool that sculpts them
 // (tools/bake-mountains.mjs) and by the code that draws them (mountains.js).
 // Heights are kept on a polar map around the island: columns are bearings,
 // rows are distances from R0 to R1.
@@ -11,6 +11,12 @@ export const RANGES = {
   height: 512,
   // Alone to the left of the moon: the cone Hokusai put behind his wave.
   FUJI: { azimuth: -26.5, distance: 7700, height: 1390 },
+  // A few low islands, a day's sail away. Between them, and all of the south,
+  // there is nothing but the sea: bearing, distance, half-width, how high.
+  ISLES: [
+    [47, 8350, 430, 0.30], [52.5, 8500, 210, 0.17], [97, 8650, 300, 0.15],
+    [-108, 8300, 390, 0.34], [-113, 8250, 170, 0.13],
+  ],
 };
 
 /** Undo the bake's prediction: residual bytes to heights in metres. */

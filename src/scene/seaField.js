@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { U } from '../engine/uniforms.js';
 import { terrainHeight, smoothstep } from '../world/terrain.js';
 import { STILL, stillness } from '../world/lagoon.js';
+import { PALE_SEA, paleSea, southward } from '../world/whiteShore.js';
 
-// Swells travel toward +Z (the bay). A small Stokes harmonic narrows the
+// Swells travel toward +Z (the bay); beyond the island they are the same ones,
+// seen in a mirror laid along z = MIRROR / 2, so that they reach the south too. A small Stokes harmonic narrows the
 // crests without folding the surface. The same spectrum drives the swimmer,
 // the skiff and the vertex shader, including in unusually stormy passages.
 const bands = [
@@ -24,22 +26,27 @@ const bands = [
   return { x: x * scale, z: z * scale, w: Math.sqrt(9.81 * k), phase: 1.7 * i, length, amplitude };
 });
 
+const MIRROR = 264, CALM = 0.55; // the mirror, and how much of the swell the white shore is spared
 export function waveHeightAt(x, z) {
   const time = U.uWaveTime.value;
   const depth = -bedAt(x, z);
   const deep = smoothstep(0, 9, depth);
   const chop = 0.32 * U.uChop.value;
-  let y = 0;
-  for (const b of bands) {
-    const s = Math.sin(b.x * x + b.z * z - b.w * time + b.phase);
-    y += b.amplitude * (s + chop * (s * s - 0.5));
-  }
-  const height = U.uWaveHeight.value;
-  const swash = Math.sin(z * 0.55 + x * 0.09 - time * 1.38);
+  const height = U.uWaveHeight.value * (1 - CALM * paleSea(x, z));
+  const swell = (z) => {
+    let y = 0;
+    for (const b of bands) {
+      const s = Math.sin(b.x * x + b.z * z - b.w * time + b.phase);
+      y += b.amplitude * (s + chop * (s * s - 0.5));
+    }
+    return y * height * (0.08 + 0.92 * deep) + Math.sin(z * 0.55 + x * 0.09 - time * 1.38) * (1 - deep) * (0.04 + 0.04 * height);
+  };
+  const turn = southward(z);
+  const y = (turn < 1 ? (1 - turn) * swell(z) : 0) + (turn > 0 ? turn * swell(MIRROR - z) : 0);
   const center = U.uTrembleCenter.value;
   const r = Math.hypot(x - center.x, z - center.y);
   const tremble = U.uTremble.value * 0.22 * Math.sin(r * 1.3 - U.uTime.value * 7) * Math.exp(-r * 0.012);
-  return ((y * height + tremble) * (0.08 + 0.92 * deep) + swash * (1 - deep) * (0.04 + 0.04 * height)) * (1 - 0.9 * stillness(x, z));
+  return (y + tremble * (0.08 + 0.92 * deep)) * (1 - 0.9 * stillness(x, z));
 }
 
 export const bounds = [-460, -100, 800, 450];
@@ -112,6 +119,7 @@ float bedAt(vec2 p){
 // mesh filters out bands before their wavelength falls below its spacing.
 export const DISPLACEMENT = /* glsl */ `
 ${STILL}
+${PALE_SEA}
 uniform float uWaveTime, uWaveHeight, uChop, uTremble;
 uniform vec2 uTrembleCenter;
 vec3 band(vec2 p, float radius, vec4 k, vec2 wave){
@@ -121,20 +129,28 @@ vec3 band(vec2 p, float radius, vec4 k, vec2 wave){
   return vec3(s + q * (s * s - 0.5), k.xy * cos(phase) * (1.0 + 2.0 * q * s)) * (wave.y * fade);
 }
 
-vec3 surface(vec2 p, float radius, float deep){
+vec3 swell(vec2 p, float radius, float deep, float high){
   vec3 wave = vec3(0.0);
   ${bands.map(b => `wave += band(p, radius, vec4(${[b.x, b.z, b.w, b.phase].map(x => x.toFixed(9)).join(', ')}), vec2(${b.length.toFixed(1)}, ${b.amplitude}));`).join('\n  ')}
-  wave *= uWaveHeight;
+  vec2 k = vec2(0.09, 0.55);
+  float phase = dot(p, k) - uWaveTime * 1.38;
+  vec3 swash = vec3(sin(phase), k * cos(phase)) * (0.04 + 0.04 * high);
+  return wave * high * (0.08 + 0.92 * deep) + swash * (1.0 - deep);
+}
+vec2 seaward(vec2 p){ return p.y > 132.0 ? vec2(p.x, 264.0 - p.y) : p; }
+
+vec3 surface(vec2 p, float radius, float deep){
+  float turn = southward(p.y), high = uWaveHeight * (1.0 - 0.55 * paleSea(p));
+  vec3 wave = vec3(0.0);
+  if (turn < 1.0) wave = swell(p, radius, deep, high) * (1.0 - turn);
+  if (turn > 0.0) wave += swell(vec2(p.x, 264.0 - p.y), radius, deep, high) * vec3(1.0, 1.0, -1.0) * turn;
   if (uTremble > 0.001) {
     vec2 v = p - uTrembleCenter;
     float r = length(v), phase = r * 1.3 - uTime * 7.0;
     float tremble = uTremble * 0.22 * exp(-r * 0.012) * (1.0 - smoothstep(48.0, 90.0, radius));
-    wave += tremble * vec3(sin(phase), v / max(r, 0.001) * cos(phase) * 1.3);
+    wave += tremble * (0.08 + 0.92 * deep) * vec3(sin(phase), v / max(r, 0.001) * cos(phase) * 1.3);
   }
-  vec2 k = vec2(0.09, 0.55);
-  float phase = dot(p, k) - uWaveTime * 1.38;
-  vec3 swash = vec3(sin(phase), k * cos(phase)) * (0.04 + 0.04 * uWaveHeight);
-  return (wave * (0.08 + 0.92 * deep) + swash * (1.0 - deep)) * (1.0 - 0.9 * stillAt(p));
+  return wave * (1.0 - 0.9 * stillAt(p));
 }
 `;
 

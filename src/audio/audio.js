@@ -4,6 +4,7 @@
 // - Plucked harp string (Karplus-Strong) with harmonically evolving Japanese scales
 //   (yo for spring/hope, hirajoshi for memory/autumn/abyss, crystalline winter)
 // - Smooth underwater low-pass absorption & surface plunge
+// - The white shore: small waves that arrive one by one, a little wind, nothing else
 // - Subtle procedural footsteps tailored to sand, grass, wood, rock, and water wading
 
 import { gainOf } from './mix.js';
@@ -18,13 +19,13 @@ const BASE_HZ = 146.83; // D3
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, harpBus, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
   let lastAir = 0;
   let swellTimer = null;
-  let isUnder = false, drowsy = 0;
+  let isUnder = false, drowsy = 0, calm = 0, lapping = null;
   let scaleName = 'yo';
 
   function ensure() {
@@ -101,6 +102,9 @@ export function createAudio(mix) {
     const src = ctx.createBufferSource();
     src.buffer = nb;
     src.loop = true;
+    shoreGain = ctx.createGain();
+    shoreGain.gain.value = 0;
+    shoreGain.connect(faders.sea);
     seaFilter = ctx.createBiquadFilter();
     seaFilter.type = 'lowpass';
     seaFilter.frequency.value = 400;
@@ -149,6 +153,7 @@ export function createAudio(mix) {
       }
       d.copyWithin(0, fade);
     }
+    airBuffer = buf;
     const source = ctx.createBufferSource();
     source.buffer = buf;
     source.loop = true;
@@ -176,17 +181,19 @@ export function createAudio(mix) {
     if (!ctx || ctx.currentTime - lastAir < 0.12) return;
     lastAir = ctx.currentTime;
     const to = (param, value, time = 0.5) => param.setTargetAtTime(value, lastAir, time);
-    const force = seaOn ? (0.07 + 0.65 * blow) * (0.35 + 0.95 * gust) : 0;
+    // On the white shore the wind is only a breath, whatever the album is doing.
+    const here = 1 - calm, on = Math.max(seaOn ? 1 : 0, calm);
+    const force = on * ((0.07 + 0.65 * blow) * (0.35 + 0.95 * gust) * here + 0.115 * (0.45 + 0.75 * gust) * calm);
     to(wind.out.gain, force * (indoors ? 0.4 : 1), 0.7);
     to(wind.note.filter.frequency, 330 + 420 * gust * (0.4 + blow), 0.9);
-    to(wind.note.gain.gain, 0.22 + 0.5 * gust * blow, 0.8);
+    to(wind.note.gain.gain, (0.22 + 0.5 * gust * blow) * (1 - 0.8 * calm), 0.8);
     to(wind.leaves.gain.gain, indoors ? 0 : 0.05 + 0.2 * gust, 0.6);
-    to(rain.out.gain, seaOn ? 0.34 * fall : 0, 0.9);
+    to(rain.out.gain, seaOn ? 0.34 * fall * here : 0, 0.9);
     to(rain.hiss.gain.gain, indoors ? 0.18 : 0.9);
     to(rain.patter.gain.gain, indoors ? 0.7 : 0.35);
     // Behind the bar the swell is only a rumour.
-    to(seaShelter.gain, 1 - 0.82 * shelter, 1.2);
-    garden.update({ falls, bells, bird, cricket, gust, on: seaOn });
+    to(seaShelter.gain, (1 - 0.82 * shelter) * (1 - 0.86 * calm), 1.2);
+    garden.update({ falls: falls * here, bells: bells * here, bird: bird * here, cricket: cricket * here, gust, on: seaOn });
   }
 
   function swell() {
@@ -201,6 +208,51 @@ export function createAudio(mix) {
     seaFilter.frequency.setTargetAtTime(900 + Math.random() * 900, now, dur * 0.2);
     seaFilter.frequency.setTargetAtTime(260, now + dur * 0.5, dur * 0.3);
     swellTimer = setTimeout(swell, dur * 1000);
+  }
+
+  // One small wave: it gathers, folds, runs up the sand and drains back through
+  // it. Two or three of them overlap, from slightly different places.
+  function lap() {
+    lapping = null;
+    if (!ctx || calm < 0.03) return;
+    const now = ctx.currentTime + 0.05, size = 0.55 + 0.45 * Math.random(), rise = 1.5 + 0.9 * Math.random(), fall = 3.4 + 2.2 * Math.random();
+    const src = ctx.createBufferSource(), body = ctx.createBiquadFilter(), hiss = ctx.createBiquadFilter(), low = ctx.createGain(), high = ctx.createGain(), pan = ctx.createStereoPanner?.();
+    src.buffer = airBuffer;
+    src.loop = true;
+    src.playbackRate.value = 0.9 + 0.2 * Math.random();
+    body.type = 'lowpass'; body.Q.value = 0.3;
+    body.frequency.setValueAtTime(240, now);
+    body.frequency.exponentialRampToValueAtTime(900 + 500 * size, now + rise);
+    body.frequency.exponentialRampToValueAtTime(300, now + rise + fall);
+    low.gain.setValueAtTime(0.0001, now);
+    low.gain.exponentialRampToValueAtTime(0.62 * size, now + rise);
+    low.gain.exponentialRampToValueAtTime(0.0001, now + rise + fall * 0.8);
+    // The sound of the foam comes after the fold, and thins as the sand drinks it.
+    hiss.type = 'bandpass'; hiss.Q.value = 0.45;
+    hiss.frequency.setValueAtTime(2300, now + rise * 0.7);
+    hiss.frequency.exponentialRampToValueAtTime(5200, now + rise + fall);
+    high.gain.setValueAtTime(0.0001, now + rise * 0.62);
+    high.gain.exponentialRampToValueAtTime(0.42 * size, now + rise * 1.12);
+    high.gain.exponentialRampToValueAtTime(0.10 * size, now + rise + fall * 0.45);
+    high.gain.exponentialRampToValueAtTime(0.0001, now + rise + fall);
+    src.connect(body).connect(low);
+    src.connect(hiss).connect(high);
+    if (pan) { pan.pan.value = 0.9 * (Math.random() - 0.5); low.connect(pan); high.connect(pan); pan.connect(shoreGain); }
+    else { low.connect(shoreGain); high.connect(shoreGain); }
+    src.start(now, Math.random() * 6);
+    src.stop(now + rise + fall + 0.1);
+    lapping = setTimeout(lap, 1000 * (2.3 + 1.9 * Math.random()));
+  }
+
+  /** 0 anywhere else, 1 on the white shore: only the waves are left, and a little wind. */
+  function setShore(k) {
+    if (!ctx || (Math.abs(k - calm) < 0.004 && (k > 0 || calm === 0))) return;
+    calm = k;
+    const now = ctx.currentTime;
+    shoreGain.gain.setTargetAtTime(0.62 * k, now, 0.4);
+    harpBus.gain.setTargetAtTime(0.32 * (1 - k) ** 2, now, 0.4);
+    stepBus.gain.setTargetAtTime(0.16 * (1 - k), now, 0.4);
+    if (k > 0.03 && !lapping) lap();
   }
 
   function setSea(on) {
@@ -423,6 +475,7 @@ export function createAudio(mix) {
     },
     setSea,
     setAir,
+    setShore,
     setLevel(id, value) {
       mix[id] = value;
       if (faders[id]) faders[id].gain.setTargetAtTime(gainOf(value), ctx.currentTime, 0.06);

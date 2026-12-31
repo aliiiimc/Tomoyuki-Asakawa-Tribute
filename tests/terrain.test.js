@@ -25,15 +25,15 @@ test('collision lies on the rendered triangles on both sides of every grid diago
   }
   geo.computeBoundingBox();
   const { min, max } = geo.boundingBox;
-  assert.ok(min.z < -460 && min.x < -320 && max.z > 240 && max.x > 210);
+  assert.ok(min.z < -460 && min.x < -320 && max.z > 318 && max.x > 210);
   geo.dispose();
 });
 
 test('the island closes on all sides and the west strand follows the ocean', () => {
   for (let x = -320; x <= 210; x++) {
-    assert.ok(terrainHeight(x, -460) < 0 && terrainHeight(x, 240) < 0);
+    assert.ok(terrainHeight(x, -460) < 0 && terrainHeight(x, 318) < 0);
   }
-  for (let z = -460; z <= 240; z++) {
+  for (let z = -460; z <= 318; z++) {
     assert.ok(terrainHeight(-320, z) < 0 && terrainHeight(210, z) < 0);
   }
   for (let x = -220; x <= -70; x += 1) {

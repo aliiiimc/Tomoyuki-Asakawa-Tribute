@@ -81,8 +81,9 @@ export function createShadows(renderer, scene, { lowPower = false } = {}) {
       dir.normalize();
       // The two maps never fall on the same frame, except the first. From high
       // above, nothing is close enough for the sharp one.
-      const wide = frame === 0 || dir.distanceToSquared(lastDir) > 1e-5 || frame % (lowPower ? 90 : 30) === 1;
-      const close = frame === 0 || (!wide && frame % (lowPower ? 3 : 2) === 0 && eye.y < 90);
+      // While the light itself is moving they take turns.
+      const wide = frame === 0 || (dir.distanceToSquared(lastDir) > 1e-5 ? frame % 2 === 1 : frame % (lowPower ? 90 : 30) === 1);
+      const close = frame === 0 || (!wide && (frame % (lowPower ? 3 : 2) === 0 || (lowPower && dir.distanceToSquared(lastDir) > 1e-5)) && eye.y < 90);
       frame++;
       if (!wide && !close) return;
       for (const [mesh, , depth] of casters) mesh.material = depth;

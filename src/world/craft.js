@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { U } from '../engine/uniforms.js';
 import { NOISE, COMMON_UNIFORMS, SKY, FOG, PAINTERLY_LIGHT, WIND } from '../gl/chunks.js';
 import { SPRAY } from './lagoon.js';
+import { WHITE_GROUND } from './whiteShore.js';
 import { createBarkTexture, createCedarWoodTexture, createTerrainDetailTexture } from './textures.js';
 
 // One material for every made thing of the water garden. The kind of matter is
@@ -78,6 +79,7 @@ ${PAINTERLY_LIGHT}
 ${LAMPLIGHT}
 uniform sampler2D uWoodMap, uBarkMap, uDetailMap;
 ${SPRAY}
+${WHITE_GROUND}
 // Slope of the stone's grain in x and y, and its height in z.
 vec3 grainAt(vec2 q){
   float g = texture2D(uDetailMap, q).g;
@@ -103,10 +105,12 @@ void main(){
     float dx = (kind == 1 ? texture2D(uWoodMap, q + vec2(0.003, 0.0)).r : texture2D(uBarkMap, q + vec2(0.01, 0.0)).r * 1.3) - tex.r / (kind == 1 ? 2.3 : 2.0);
     albedo *= mix(vec3(0.62), tex, 0.80);
     N = normalize(N + near * dx * (kind == 1 ? 0.9 : 1.5) * normalize(cross(N, vec3(0.3, 1.0, 0.2))));
-    float wet = smoothstep(0.42, -0.02, vWorld.y);
+    // Sun and salt bleach what the white shore keeps: no moss there.
+    float bleached = whiteGround(vWorld.xz), wet = smoothstep(0.42, -0.02, vWorld.y) * (1.0 - bleached);
     // Moss climbs out of the water on everything that stands in it.
-    albedo = mix(albedo, vec3(0.10, 0.16, 0.055), smoothstep(0.75, 0.05, vWorld.y) * 0.7 * smoothstep(0.3, 0.7, vnoise(vWorld.xz * 3.0 + vWorld.y * 4.0)));
+    albedo = mix(albedo, vec3(0.10, 0.16, 0.055), smoothstep(0.75, 0.05, vWorld.y) * 0.7 * (1.0 - bleached) * smoothstep(0.3, 0.7, vnoise(vWorld.xz * 3.0 + vWorld.y * 4.0)));
     if (kind == 10) albedo = mix(albedo, vec3(0.12, 0.19, 0.07), 0.55 * smoothstep(0.50, 0.80, fbm3(vWorld.xz * 1.1 + vWorld.y * 0.5)) * smoothstep(-0.2, 0.8, N.y));
+    if (kind == 1) albedo = mix(albedo, dot(albedo, vec3(0.36, 0.50, 0.14)) * vec3(1.05, 1.01, 0.95) + 0.05, bleached * 0.80);
     albedo *= mix(1.0, 0.45, wet);
     rough = mix(0.74, 0.25, wet);
   } else if (kind == 2){
@@ -129,6 +133,7 @@ void main(){
     float patchy = fbm3(vWorld.xz * 1.3 + vWorld.y * 0.9), soft = texture2D(uDetailMap, vWorld.xz * 0.9).b, dressed = smoothstep(0.29, 0.325, vColor.r);
     float moss = smoothstep(0.42, 0.80, face * 0.72 + 0.62 * (patchy - 0.32) + 0.30 * (0.55 - g)) * smoothstep(0.25, 0.8, vWorld.y) * mix(0.88, 0.0, dressed);
     moss = max(moss, dressed * 0.55 * smoothstep(0.52, 0.72, patchy) * smoothstep(0.6, 0.2, g));
+    moss *= 1.0 - whiteGround(vWorld.xz);
     albedo = mix(albedo, mix(vec3(0.060, 0.100, 0.030), vec3(0.150, 0.190, 0.060), soft), moss);
     float wet = max(smoothstep(0.40, 0.02, vWorld.y), 0.85 * fallSpray(vWorld));
     albedo *= mix(1.0, 0.42, wet);

@@ -6,9 +6,10 @@ import { COMMON_UNIFORMS, NOISE, SKY, FOG } from '../gl/chunks.js';
 import { RANGES, decodeRanges } from './ranges.js';
 import packed from '../data/ranges.js';
 
-// The far shore. Two ranges hold the bay like a pair of hands; they part at
-// the bearing of the moon so that the path of light still runs to an open
-// horizon. To the left of it, alone, the cone Hokusai put behind his wave.
+// What there is beyond the sea: almost nothing. The cone Hokusai put behind his
+// wave stands alone to the left of the moon, and here and there a low island.
+// Everywhere else the water runs to the edge of the sky, so that no view from
+// this coast ever comes to an end.
 //
 // Their relief was carved by water: tools/bake-mountains.mjs raises the land
 // and lets rivers cut it, and the site ships the result. Here the GPU adds the
@@ -301,12 +302,12 @@ void main(){
 }
 `;
 
-// One ring of triangles, spent where they are seen: along each bearing the
+// Triangles are spent where there is land, and where it is seen: along each bearing the
 // rows crowd onto the slopes that face the island and thin out behind crests.
 function ringGeometry(heights, sectors, rings) {
   const { width: W, height: H } = RANGES;
   const radii = new Float32Array(sectors * (rings + 1));
-  const weight = new Float32Array(H);
+  const weight = new Float32Array(H), land = new Uint8Array(sectors);
   for (let i = 0; i < sectors; i++) {
     const c = Math.round((i / sectors) * W) % W;
     let horizon = -1, total = 0;
@@ -316,6 +317,7 @@ function ringGeometry(heights, sectors, rings) {
       const angle = (h - 40) / r;
       const faces = h > -24 && angle > horizon - 0.012;
       horizon = Math.max(horizon, angle);
+      if (h > -24) land[i] = 1;
       total += weight[j] = h < -24 ? 0.05 : faces ? 0.5 + Math.abs(next - h) / 11 : 0.14;
     }
     for (let k = 0, j = 0, sum = 0; k <= rings; k++) {
@@ -337,7 +339,8 @@ function ringGeometry(heights, sectors, rings) {
 
   const positions = new Float32Array((sectors + 1) * (rings + 1) * 3);
   const uvs = new Float32Array((sectors + 1) * (rings + 1) * 2);
-  const index = new Uint32Array(sectors * rings * 6);
+  const index = [], near = Math.ceil(sectors / 700);
+  const shown = land.map((_, i) => { for (let d = -near; d <= near + 1; d++) if (land[(i + d + sectors) % sectors]) return 1; return 0; });
   for (let j = 0, k = 0; j <= rings; j++) {
     for (let i = 0; i <= sectors; i++, k++) {
       const v = radii[(i % sectors) * (rings + 1) + j], r = R0 + (R1 - R0) * v;
@@ -348,17 +351,17 @@ function ringGeometry(heights, sectors, rings) {
       uvs[2 * k + 1] = v;
     }
   }
-  for (let j = 0, k = 0; j < rings; j++) {
-    for (let i = 0; i < sectors; i++) {
+  for (let i = 0; i < sectors; i++) {
+    if (!shown[i]) continue;
+    for (let j = 0; j < rings; j++) {
       const a = j * (sectors + 1) + i, b = a + sectors + 1;
-      index[k++] = a; index[k++] = a + 1; index[k++] = b;
-      index[k++] = b; index[k++] = a + 1; index[k++] = b + 1;
+      index.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setIndex(index);
   return g;
 }
 

@@ -497,7 +497,7 @@ export function createFoliage({ lowPower = false } = {}) {
   // Their branches share the existing trunk batch, and use the light fan mesh.
   const groves = [
     [-247, 96, 6], [-211, 139, 9], [-183, 92, 5], [-156, 164, 7],
-    [-104, 161, 5], [-46, 178, 7], [3, 167, 6], [56, 145, 6],
+    [-104, 161, 5], [-46, 178, 7], [-31, 158, 6], [57, 146, 6],
     [115, 128, 8],
   ];
   const farPads = [], farBases = [], rGrove = rng(1967);

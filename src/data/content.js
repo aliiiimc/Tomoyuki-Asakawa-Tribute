@@ -31,6 +31,15 @@ export const ABOUT = [
 </ol>`,
   },
   {
+    id: 'shore',
+    title: 'The white shore',
+    html: `
+<p class="lead">Behind the hills a small path goes down to another sea. There is no music there, only the waves and a little wind.</p>
+<p>It was made after another record: <strong><span lang="ja">プリオシンの浜辺</span></strong>, <em>Beach of the Pliocene</em>, by <span lang="ja">磯田健一郎</span> (Ken-ichiro Isoda), 1990. You can <a href="https://www.youtube.com/watch?v=ClnfpxfROMc" target="_blank" rel="noopener">hear it on YouTube</a>; in 2025 the label We Are Busy Bodies brought part of that music back on vinyl.</p>
+<p>The title comes from Kenji Miyazawa's <em>Night on the Galactic Railroad</em>. Two boys step off the train at a white bank where the sand is all crystal, with a small fire burning in every grain. A smooth porcelain sign gives its name, <span lang="ja">プリオシン海岸</span>, and a scholar is digging up walnuts more than a million years old.</p>
+<p>The white rocks and their pines are those of <span lang="ja">浄土ヶ浜</span>, Jōdogahama, "the beach of the Pure Land", on the coast of Miyazawa's own Iwate.</p>`,
+  },
+  {
     id: 'lineage',
     title: 'The lineage',
     html: `
@@ -48,6 +57,6 @@ export const ABOUT = [
 <p>The music plays only through YouTube's embedded player, from a full-album upload by a listener. If it disappears, the site carries on with a generated sea. If you can, look for the record itself, and support the artist through his agency <a href="https://face-music.com/f_artist/asakawa.htm" target="_blank" rel="noopener">Face Music</a>.</p>
 <p>No cover artwork is reproduced here. Every scene is an original interpretation, rendered live in your browser. The hill, the pines and the path of light are an homage to the photograph on the cover of <em>Endless Tide</em>.</p>
 <p>The emotions mapped to each piece come from one listener's lifelong attachment to this album, and from the words of many others.</p>
-<p class="sources">Sources: Discogs (release 11622151) · Rate Your Music · Album of The Year · Last.fm · Wikipedia (ja) "<span lang="ja">朝川朋之</span>" · Face Music artist profile · Akiyama Music · CDJournal.</p>`,
+<p class="sources">Sources: Discogs (release 11622151) · We Are Busy Bodies, Tobira Records (<em>Beach of the Pliocene</em>) · Aozora Bunko (<em>Night on the Galactic Railroad</em>) · Rate Your Music · Album of The Year · Last.fm · Wikipedia (ja) "<span lang="ja">朝川朋之</span>" · Face Music artist profile · Akiyama Music · CDJournal.</p>`,
   },
 ];

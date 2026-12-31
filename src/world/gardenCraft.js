@@ -524,7 +524,7 @@ function snowLantern(m, x, z, s, solid) {
 /** One quarry, several shades: from slate to a warmer grey, never a colour. */
 const stoneInk = (r, dark, pale) => { const l = dark + (pale - dark) * r(), w = 0.10 * (r() - 0.4); return [l * (1 + w), l, l * (0.98 - w)]; };
 /** Where a stone of half-sizes a, b, c rests: low enough that no side of it shows daylight. */
-function seat(x, z, a, b, c, up = 0.3) {
+export function seat(x, z, a, b, c, up = 0.3) {
   let low = Infinity, sum = 0;
   for (let i = 0; i < 8; i++) { const h = terrainHeight(x + Math.cos(i * TAU / 8) * a * 0.75, z + Math.sin(i * TAU / 8) * c * 0.75); low = Math.min(low, h); sum += h / 8; }
   return Math.min(sum + b * up, low + b * 0.72);

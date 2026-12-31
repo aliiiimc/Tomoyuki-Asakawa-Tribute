@@ -76,10 +76,14 @@ float sill, tall;
 vec3 drift;
 float density(vec3 p, float h, bool fine){
   vec3 q = p + drift;
+  // Bend the plan of the sky a little, or the grain of the map squares the clouds.
+  q.xz += 560.0 * sin(q.zx * 0.00123 + vec2(1.7, 4.2)) + 260.0 * sin(q.zx * 0.0036 + vec2(5.1, 0.6));
   // Whole weather systems, tens of kilometres across, open and close the sky.
   float system = texture(uNoise, vec3(q.xz / 41000.0, 0.31)).r;
   float cell = texture(uNoise, vec3(q.xz / 13500.0, 0.67)).r;
   float m = (cell * 0.56 + system * 0.44 - sill) * 4.4;
+  // A tower narrows as it climbs, or a near one stands there like a column.
+  m -= 0.95 * h * h;
   if (m <= 0.0) return 0.0;
   // Every cumulus stands on the same flat base; the wider it is, the higher
   // its towers climb.
@@ -108,6 +112,9 @@ void main(){
   sill += 0.16 * uCloudBreak * smoothstep(0.86, 0.995, c);
   // Fair-weather skies stay open just over the sea: light must reach it.
   sill += 0.035 * (1.0 - smoothstep(0.02, 0.12, d.y)) * (1.0 - smoothstep(0.5, 0.9, uCloudCover));
+  // Nor does a cumulus of fair weather pass overhead, where only its flat grey
+  // base would show: they stay in ranks above the horizon.
+  sill += 0.10 * smoothstep(0.17, 0.42, d.y) * (1.0 - smoothstep(0.58, 0.85, uCloudCover));
   tall = mix(0.62, 1.0, smoothstep(0.15, 0.6, uCloudCover));
   float t0 = shell(d.y, BASE), t1 = min(shell(d.y, TOP), t0 + 15000.0);
   float dt = (t1 - t0) / float(STEPS);

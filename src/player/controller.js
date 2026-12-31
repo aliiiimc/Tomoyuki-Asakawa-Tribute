@@ -5,10 +5,10 @@ import { bindExploreInput } from './input.js';
 
 const EYE = 1.68, RADIUS = 0.32, SWIM_CLEARANCE = 0.64;
 const WALK = 5.4, RUN = 9.8, SWIM = 6.2;
-const BOUNDS = { west: -320, east: 210, north: -460, south: 240 };
+const BOUNDS = { west: -320, east: 210, north: -460, south: 318 };
 const damping = (speed, dt) => 1 - Math.exp(-dt * speed);
 
-export function createPlayerController({ canvas, camera, house, foliage, garden, home = () => LANDMARKS[0], onStep, onInteract, onRipple, onPrompt, onReset }) {
+export function createPlayerController({ canvas, camera, house, foliage, garden, shore, home = () => LANDMARKS[0], onStep, onInteract, onRipple, onPrompt, onReset }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pos = new THREE.Vector3(...LANDMARKS[0].pos);
   const standing = new THREE.Vector3();
@@ -56,6 +56,8 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
       if (near) return near.kind;
     }
     if (swimming || !grounded) return null;
+    const washed = shore?.nearest(pos, swimming);
+    if (washed) return washed.kind;
     if (pos.distanceTo(foliage.swingPos) < 4.5) return 'swing';
     if (house.isInside(pos) && pos.distanceTo(house.chairWorld) < 3.1) return 'chair';
     if (foliage.benchPos && pos.distanceTo(foliage.benchPos) < 3.2) return 'bench';
@@ -75,7 +77,8 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     if (kind === 'swing') {
       foliage.pushSwing(0.95);
     } else if (kind !== 'chair' && kind !== 'bench') {
-      const place = garden.play.nearest(pos, yaw, swimming);
+      const place = garden.play.nearest(pos, yaw, swimming) || shore?.nearest(pos, swimming);
+      if (place?.id !== undefined) return onInteract?.(kind, place);
       if (place?.seat) {
         sitting = kind;
         seat = place.seat;
@@ -138,6 +141,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     house.resolveCollision(pos, RADIUS);
     foliage.resolveCollision?.(pos, RADIUS);
     garden?.resolveCollision(pos, RADIUS);
+    shore?.resolveCollision(pos, RADIUS);
   }
   function pause(on) {
     paused = on;

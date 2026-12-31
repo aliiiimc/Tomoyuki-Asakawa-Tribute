@@ -27,9 +27,9 @@ test('a slider goes from silence, through the original balance, to louder', () =
   assert.deepEqual(CHANNELS.map((c) => c.id).sort(), Object.keys(DEFAULT_MIX).sort());
 });
 
-test('the carved ranges leave the horizon open under the moon', () => {
+test('the volcano stands alone: no range closes the horizon, and the south is all sea', () => {
   const heights = decodeRanges(unzlibSync(Uint8Array.from(atob(packed), (c) => c.charCodeAt(0))));
-  const { width: W, height: H, PEAK, FUJI } = RANGES;
+  const { width: W, height: H, PEAK, FUJI, ISLES } = RANGES;
   const highest = (from, to) => {
     let top = -Infinity;
     for (let i = Math.round((from / 360 + 0.5) * W); i <= Math.round((to / 360 + 0.5) * W); i++)
@@ -40,5 +40,11 @@ test('the carved ranges leave the horizon open under the moon', () => {
   assert.ok(heights.every((h) => h >= -41 && h <= PEAK));
   assert.ok(highest(-2, 12) <= 0, 'land under the path of light');
   assert.ok(highest(FUJI.azimuth - 2, FUJI.azimuth + 2) > 1100, 'the volcano');
-  assert.ok(highest(-120, -60) > 1200 && highest(60, 120) > 1200, 'the two ranges');
+  // A few low isles, and between them nothing at all.
+  for (let a = -179; a < 179; a++) {
+    if (Math.abs(a - FUJI.azimuth) < 36) continue;
+    const isle = ISLES.some(([azimuth, distance, width]) => Math.abs(a - azimuth) < 1 + (width * 2.6 / distance) * 57.3);
+    assert.ok(highest(a, a + 1) < (isle ? 400 : 0), `land at ${a} degrees`);
+  }
+  assert.ok(highest(110, 179) < 0 && highest(-180, -125) < 0, 'something in the way of the southern sea');
 });
