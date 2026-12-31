@@ -118,8 +118,10 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   étouffoirs), sans échantillon.
 - **Apprendre un morceau**, à la harpe comme au piano : la prochaine corde ou touche s'éclaire et
   le morceau attend. Une note compte dans n'importe quelle octave et sonne là où elle est écrite.
-  *Melody* ou *Both hands*, reprise par passage, *Listen* pour un exemple. Un fichier par morceau
-  dans `src/data/pieces/` ; le bouton n'apparaît que s'il y en a.
+  *Melody* ou *Both hands*, reprise par passage, *Listen* pour un exemple. Deux morceaux libres de
+  droits : la *Gymnopédie n° 1* de Satie (1888) et *Clair de lune* de Debussy (1905), d'après les
+  éditions CC0 du projet Mutopia (Evin Robertson, Keith OHara). Pour en ajouter un, un fichier
+  dans `src/data/pieces/`.
 - **Le train sur la mer** : deux voitures font le tour de l'île sur une voie posée à fleur d'eau,
   1,6 km, une halte au bout de la jetée et une devant la grève blanche. `E` pour monter, `Échap`
   pour descendre à la prochaine halte. À bord, le soir vient et la mer se calme. Hommage au train

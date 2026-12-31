@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STAGE } from '../world/lagoon.js';
-import { stringOf } from './midi.js';
+import { placeOf, stringOf } from './midi.js';
 import { CHORDS, STRINGS, TUNINGS, chordOf, natural, pitchOf } from '../audio/harpVoice.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -52,9 +52,13 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     for (const n of written) sound(n, strength);
     return true;
   }
+  // C sharp and D flat are two strings: the music says which, step by step.
+  let now = new Map(), coming = new Map();
+  const spelling = (step) => new Map(step?.notes.filter((n) => n.string !== undefined).map((n) => [n.note, n.string]));
+  const place = (note, string) => placeOf(note, lent || tuning, string);
   /** One written note, with whatever its pedal must do for it. */
-  function sound(note, strength, delay = 0) {
-    const found = stringOf(note, lent || tuning);
+  function sound(note, strength, delay = 0, string = now.get(note)) {
+    const found = place(note, string);
     if (!found) return;
     last = found.i;
     back = 1;
@@ -62,7 +66,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     if (sounding()) audio.string(found.i, natural(found.i) * 2 ** (found.pedal / 12), strength, (found.i / STRINGS - 0.5) * 0.9, 1, delay);
   }
   let lent = null; // the key of a lesson, while it lasts
-  const letterOf = (i) => next.find((n) => stringOf(n, lent || tuning)?.i % 7 === i % 7);
+  const letterOf = (i) => next.find((n) => place(n, coming.get(n))?.i % 7 === i % 7);
   function touch(i, strength) {
     const asked = lent ? letterOf(i) : undefined;
     if (asked !== undefined && taught(asked, strength)) return;
@@ -175,10 +179,12 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     // ---- what a teacher needs of the harp
     begin(piece) { lent = { pedals: piece.pedals }; },
     end() { lent = null; },
-    sound: (note, strength, delay) => sound(note, strength, delay),
-    showNext(notes) {
+    spelled(step) { now = spelling(step); },
+    sound: (note, strength, delay, seconds, string) => sound(note, strength, delay, string),
+    showNext(notes, step) {
       next = notes;
-      const strings = notes.map((n) => stringOf(n, lent || tuning)?.i).filter((i) => i !== undefined);
+      coming = spelling(step);
+      const strings = notes.map((n) => place(n, coming.get(n))?.i).filter((i) => i !== undefined);
       harp.show(strings);
       onNext?.(strings);
     },

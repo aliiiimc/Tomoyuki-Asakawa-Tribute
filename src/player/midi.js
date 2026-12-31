@@ -23,6 +23,17 @@ export function stringOf(note, tuning, inStyle = false) {
   return i >= 0 && i < STRINGS ? { i: flat ? i + 1 : i, pedal: flat ? -1 : 1 } : null;
 }
 
+/** A string, written or not, with what its pedal must do for a note. */
+export function placeOf(note, tuning, string) {
+  if (string === undefined) return stringOf(note, tuning);
+  return { i: string, pedal: note - LOWEST - 12 * Math.floor(string / 7) - WHITE[string % 7] };
+}
+/** The name of a note as its key writes it: G flat in D flat major, F sharp in D. */
+export function nameOf(note, tuning, string) {
+  const found = placeOf(note, tuning, string);
+  return found ? 'CDEFGAB'[found.i % 7] + ['♭', '', '♯'][found.pedal + 1] : '';
+}
+
 /** Fingers are heavier on small keys than on a piano: quiet notes stay within reach, loud ones too. */
 export const force = (velocity) => 0.14 + 0.82 * (velocity / 127) ** 0.8;
 

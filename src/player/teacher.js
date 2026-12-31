@@ -4,7 +4,7 @@ import { createExample, createLesson } from './lesson.js';
 export function createTeacher({ instrument, view }) {
   let lesson = null, example = null;
   const show = () => {
-    instrument.showNext(lesson && !example ? lesson.waiting : []);
+    instrument.showNext(lesson && !example ? lesson.waiting : [], lesson?.step);
     view().update();
   };
   function quiet() {
@@ -43,9 +43,10 @@ export function createTeacher({ instrument, view }) {
       if (!lesson) return;
       if (example) { quiet(); return show(); }
       if (lesson.done) lesson.go(0);
-      const from = lesson.index;
-      example = createExample(lesson, instrument.sound, (at) => { instrument.showNext(lesson.steps[Math.max(0, at - 1)]?.notes.map((n) => n.note) ?? []); });
-      example.from = from;
+      example = createExample(lesson, instrument.sound, (at) => {
+        const step = lesson.steps[Math.max(0, at - 1)];
+        instrument.showNext(step?.notes.map((n) => n.note) ?? [], step);
+      });
       view().listening(true);
       instrument.showNext([]);
     },
@@ -53,7 +54,8 @@ export function createTeacher({ instrument, view }) {
     hear(note) {
       if (!lesson) return null;
       if (example) { quiet(); show(); }
-      const heard = lesson.hear(note);
+      const { step } = lesson, heard = lesson.hear(note);
+      if (heard) instrument.spelled?.(step);
       if (heard) show();
       return heard;
     },

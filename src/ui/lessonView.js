@@ -1,5 +1,5 @@
 import { PIECES } from '../data/pieces/index.js';
-import { noteName } from './pianoPanel.js';
+import { nameOf } from '../player/midi.js';
 
 // The lesson as a player sees it: a button that opens the list, then a line that
 // shows where one is, what comes next, and the way out. It sits in the panel of
@@ -47,7 +47,7 @@ export function createLessonView(panel, { pieces = PIECES, strip = false, onStar
       const { waiting } = lesson;
       box.querySelector('.lesson-steps').innerHTML = lesson.done
         ? '<li class="end">That was the whole piece.</li>'
-        : lesson.ahead(9).map((s, i) => `<li class="${i ? '' : 'now'}">${[...s.notes].reverse().map(({ note, part }) => `<span class="${part}${i || waiting.includes(note) ? '' : ' played'}">${noteName(note)}<sub>${Math.floor(note / 12) - 1}</sub></span>`).join('')}</li>`).join('');
+        : lesson.ahead(9).map((s, i) => `<li class="${i ? '' : 'now'}" style="--rows:${Math.min(4, s.notes.length)}">${[...s.notes].reverse().map(({ note, part, string }) => `<span class="${part}${i || waiting.includes(note) ? '' : ' played'}">${nameOf(note, lesson.piece, string)}<sub>${Math.floor(note / 12) - 1}</sub></span>`).join('')}</li>`).join('');
       box.querySelector('.lesson-bar i').style.width = `${100 * lesson.progress}%`;
       box.querySelectorAll('[data-section]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.section) === lesson.section)));
       // Two octaves are enough: a note counts wherever it is played.

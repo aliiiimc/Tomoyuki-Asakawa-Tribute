@@ -5,13 +5,24 @@
 
 export function stepsOf(piece, level = 'both') {
   const at = new Map();
-  for (const [start, length, note, part] of piece.notes) {
+  for (const [start, length, note, part, string] of piece.notes) {
     if (level === 'melody' && part !== 'm') continue;
     const key = Math.round(start * 480);
     if (!at.has(key)) at.set(key, { start, notes: [] });
-    at.get(key).notes.push({ note, length, part });
+    at.get(key).notes.push({ note, length, part, string });
   }
   return [...at.values()].sort((a, b) => a.start - b.start).map((s) => ({ ...s, bar: Math.floor(s.start / piece.beats + 1e-6) + 1, notes: s.notes.sort((a, b) => a.note - b.note) }));
+}
+
+/** Seconds from the beginning to a beat, through every change of pace. */
+export function timeOf(piece, beat) {
+  let sum = 0;
+  for (const [i, [bar, pace]] of piece.tempo.entries()) {
+    const from = (bar - 1) * piece.beats, to = i + 1 < piece.tempo.length ? (piece.tempo[i + 1][0] - 1) * piece.beats : Infinity;
+    if (beat <= from) break;
+    sum += (Math.min(beat, to) - from) * 60 / pace;
+  }
+  return sum;
 }
 
 export function createLesson(piece, level = 'both', bar = 1) {
@@ -47,25 +58,25 @@ export function createLesson(piece, level = 'both', bar = 1) {
   return lesson;
 }
 
-/** The example: calls play(note, strength, delay, seconds) a little ahead of time, only while it is asked to. */
+/** The example: calls play(note, strength, delay, seconds, string) a little ahead of time, only while it is asked to. */
 export function createExample(lesson, play, onStep) {
-  const beat = 60 / lesson.piece.tempo;
-  let i = lesson.index, clock = lesson.done ? 0 : lesson.steps[i].start * beat - 0.15, shown = -1;
+  const at = (beat) => timeOf(lesson.piece, beat), times = lesson.steps.map((s) => at(s.start));
+  const end = Math.max(...lesson.steps.slice(-9).flatMap((s) => s.notes.map((n) => at(s.start + n.length))));
+  let i = lesson.index, clock = lesson.done ? 0 : times[i] - 0.15, shown = -1;
   const AHEAD = 0.14;
   return {
     /** False once the piece is over. */
     update(dt) {
       clock += dt;
-      while (i < lesson.steps.length && lesson.steps[i].start * beat < clock + AHEAD) {
+      while (i < lesson.steps.length && times[i] < clock + AHEAD) {
         const s = lesson.steps[i];
-        for (const { note, length, part } of s.notes) play(note, part === 'm' ? 0.62 : part === 'r' ? 0.40 : 0.46, Math.max(0, s.start * beat - clock), length * beat);
+        for (const { note, length, part, string } of s.notes) play(note, part === 'm' ? 0.62 : part === 'r' ? 0.40 : 0.46, Math.max(0, times[i] - clock), at(s.start + length) - times[i], string);
         i++;
       }
-      let at = i;
-      while (at > 0 && lesson.steps[at - 1].start * beat > clock) at--;
-      if (at !== shown) onStep?.(shown = at);
-      const end = lesson.steps.at(-1);
-      return !!end && clock < end.start * beat + Math.max(...end.notes.map((n) => n.length)) * beat;
+      let now = i;
+      while (now > 0 && times[now - 1] > clock) now--;
+      if (now !== shown) onStep?.(shown = now);
+      return clock < end;
     },
   };
 }

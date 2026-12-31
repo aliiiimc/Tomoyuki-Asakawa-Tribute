@@ -3,8 +3,6 @@ import { createMidiView } from './midiView.js';
 import { keyName, onKeyNames } from './keyNames.js';
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
-const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-export const noteName = (note) => NOTES[note % 12];
 
 // What one sees of the piano when seated at it: the keys under the hands, with
 // the letter that plays each. They can be played with the mouse and the fingers.
