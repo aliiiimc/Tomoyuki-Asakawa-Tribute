@@ -13,25 +13,31 @@ export const PLACES = 5; // octaves the hands can start from, from the second C
 export const baseOf = (octave) => 24 + 12 * octave;
 
 /** The visitor's hands on the piano of the house. It never plays by itself. */
-export function createPianist({ audio, piano, sounding, reachable, onPress, onChange }) {
+export function createPianist({ audio, piano, sounding, reachable, hear = () => null, onPress, onNext, onChange }) {
   let octave = 2;
-  const down = new Map(); // what holds a key down → the key
+  const down = new Map(); // what holds a key down → the keys
   function press(note, strength = 0.6, by = `key ${note}`) {
     if (note < LOW || note > HIGH) return;
-    if (down.get(by) !== undefined) release(by);
-    down.set(by, note);
-    piano.press(note, true);
-    onPress?.(note, true);
-    if (sounding()) audio.strike(note, strength);
+    if (down.has(by)) release(by);
+    // In a lesson a note counts in any octave, and sounds where it was written.
+    const notes = hear(note) || [note];
+    down.set(by, notes);
+    for (const n of notes) {
+      piano.press(n, true);
+      onPress?.(n, true);
+      if (sounding()) audio.strike(n, strength);
+    }
   }
   function release(by) {
-    const note = down.get(by);
-    if (note === undefined) return;
+    const notes = down.get(by);
+    if (!notes) return;
     down.delete(by);
-    if ([...down.values()].includes(note)) return;
-    piano.press(note, false);
-    onPress?.(note, false);
-    audio.lift(note);
+    const still = [...down.values()].flat();
+    for (const note of notes) if (!still.includes(note)) {
+      piano.press(note, false);
+      onPress?.(note, false);
+      audio.lift(note);
+    }
   }
   const change = () => onChange?.({ octave, base: baseOf(octave), pedal });
   let pedal = false;
@@ -44,6 +50,19 @@ export function createPianist({ audio, piano, sounding, reachable, onPress, onCh
       change();
     },
     place(at) { api.shift(at - octave); },
+    // ---- what a teacher needs of the piano
+    begin() {}, end() {},
+    sound(note, strength, delay, seconds) {
+      const tap = (on, when) => setTimeout(() => { piano.press(note, on); onPress?.(note, on); }, when * 1000);
+      tap(true, delay);
+      tap(false, delay + Math.max(0.12, seconds - 0.05));
+      if (sounding()) audio.strike(note, strength, delay, seconds);
+    },
+    showNext(notes) {
+      piano.show(notes);
+      onNext?.(notes);
+    },
+    hush: () => audio.liftAll(),
     pedal(on) {
       if (on === pedal) return;
       pedal = on;

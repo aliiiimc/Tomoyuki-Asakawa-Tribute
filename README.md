@@ -112,6 +112,18 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   plie la note. *Set pads* apprend où commencent les pads d'un autre réglage. Il faut Chrome,
   Edge ou Firefox (pas Safari), et une page ouverte directement : une page qui l'intègre n'a
   pas le droit d'utiliser le MIDI.
+- **Le piano** : un vieux piano droit sous la fenêtre de la maison, face à la mer. `E` pour
+  s'asseoir ; deux claviers sous les lettres (`Z`… et `Q`…), la souris, les doigts ou un clavier
+  MIDI ; `Espace` tient la pédale. Son calculé touche par touche (marteau, cordes doublées,
+  étouffoirs), sans échantillon.
+- **Apprendre un morceau**, à la harpe comme au piano : la prochaine corde ou touche s'éclaire et
+  le morceau attend. Une note compte dans n'importe quelle octave et sonne là où elle est écrite.
+  *Melody* ou *Both hands*, reprise par passage, *Listen* pour un exemple. Un fichier par morceau
+  dans `src/data/pieces/` ; le bouton n'apparaît que s'il y en a.
+- **Le train sur la mer** : deux voitures font le tour de l'île sur une voie posée à fleur d'eau,
+  1,6 km, une halte au bout de la jetée et une devant la grève blanche. `E` pour monter, `Échap`
+  pour descendre à la prochaine halte. À bord, le soir vient et la mer se calme. Hommage au train
+  du *Voyage de Chihiro*, redessiné ; silencieux devant la grève blanche, absent du mode Cinema.
 - **Morceau 5, *Tayutai*** : une lumière s'approche. Maintenir le clic pour la garder…
   jusqu'à ce qu'il faille la laisser partir.
 - **Sound** (icône haut-parleur) : un curseur pour la harpe, la mer, le vent, la pluie, le
@@ -192,6 +204,9 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/audio/harpVoice.js` | le son de la harpe, corde par corde, ses gammes et ses accords |
 | `src/player/harpist.js`, `src/ui/harpPanel.js` | les mains sur la harpe, le clavier et son panneau |
 | `src/player/midi.js` | le clavier MIDI : touches, pads, potards |
+| `src/audio/pianoVoice.js`, `src/player/pianist.js`, `src/world/piano.js` | le piano : son, mains, meuble |
+| `src/player/lesson.js`, `src/player/teacher.js` | les leçons, sans son ni image, et leur lien avec un instrument |
+| `src/world/seaRail.js`, `src/world/seaTrain.js` | la voie, le trajet, les voitures et les haltes |
 | `src/audio/audio.js` | mer, vent, pluie, harpe générée multi-gammes, filtre sous-marin et bruits de pas |
 
 ## Crédits

@@ -350,7 +350,7 @@ export function createAudio(mix) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime, v = Math.max(0.05, Math.min(1, velocity));
-    damp(name, 0.035); // a finger that comes back stills the string first
+    damp(name, 0.035, delay); // a finger that comes back stills the string first
     const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
     src.buffer = stringBuffer(i);
     src.playbackRate.value = freq / natural(i);
@@ -371,10 +371,10 @@ export function createAudio(mix) {
     sounding.set(name, voice);
     src.onended = () => { if (sounding.get(name) === voice) sounding.delete(name); };
   }
-  function damp(i, seconds) {
+  function damp(i, seconds, delay = 0) {
     const voice = sounding.get(i);
     if (!voice) return;
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + delay;
     voice.g.gain.cancelScheduledValues(now);
     voice.g.gain.setTargetAtTime(0, now, seconds / 3);
     voice.src.stop(now + seconds * 2.5);
@@ -434,21 +434,21 @@ export function createAudio(mix) {
     keys.set(root, buf);
     return buf;
   }
-  function quiet(note, seconds) {
+  function quiet(note, seconds, delay = 0) {
     const voice = pressed.get(note);
     if (!voice) return;
     pressed.delete(note);
     held.delete(note);
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + delay;
     voice.g.gain.cancelScheduledValues(now);
     voice.g.gain.setTargetAtTime(0, now, seconds);
     voice.src.stop(now + seconds * 7);
   }
-  /** A key goes down. */
-  function strike(note, velocity = 0.6) {
+  /** A key goes down; for an example, a little later and for a known time. */
+  function strike(note, velocity = 0.6, delay = 0, hold = 0) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
-    quiet(note, 0.03);
+    quiet(note, 0.03, delay);
     const v = Math.max(0.04, Math.min(1, velocity)), root = rootOf(note), f = hertz(note);
     const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
     src.buffer = keyBuffer(root);
@@ -465,7 +465,12 @@ export function createAudio(mix) {
       p.pan.value = (note - 64.5) / 87 * 0.7;
       g.connect(p).connect(pianoBus);
     } else g.connect(pianoBus);
-    src.start();
+    const at = ctx.currentTime + delay;
+    src.start(at);
+    if (hold && damped(note)) {
+      g.gain.setTargetAtTime(0, at + hold, 0.10);
+      src.stop(at + hold + 0.8);
+    }
     const voice = { src, g };
     pressed.set(note, voice);
     src.onended = () => { if (pressed.get(note) === voice) { pressed.delete(note); held.delete(note); } };

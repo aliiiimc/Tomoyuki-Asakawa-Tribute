@@ -38,6 +38,8 @@ import { createAudio } from './audio/audio.js';
 import { CHANNELS, DEFAULT_MIX, loadMix, saveMix } from './audio/mix.js';
 import { createUI, loadLights } from './ui/ui.js';
 import { createHarpPanel } from './ui/harpPanel.js';
+import { createLessonView } from './ui/lessonView.js';
+import { createTeacher } from './player/teacher.js';
 import { createPianoPanel } from './ui/pianoPanel.js';
 import { PLACES, createPianist } from './player/pianist.js';
 import { choice, createMidi, tuningAt } from './player/midi.js';
@@ -265,6 +267,8 @@ const pianist = createPianist({
   piano: house.piano,
   sounding: () => generatedSound,
   reachable: () => seatedAt('piano'),
+  hear: (note) => pianoTeacher.hear(note),
+  onNext: (notes) => pianoPanel.mark(notes),
   onPress: (note, down) => pianoPanel.press(note, down),
   onChange: (state) => pianoPanel.set(state),
 });
@@ -313,6 +317,8 @@ const harpist = createHarpist({
   audio,
   sounding: () => generatedSound,
   reachable: () => seatedAt('harp'),
+  onNext: (strings) => harpPanel.mark(strings),
+  hear: (note) => harpTeacher.hear(note),
   onChange: (state) => harpPanel.set(state),
   onChord: (n) => harpPanel.chord(n),
   onNote(strength, string) {
@@ -322,6 +328,21 @@ const harpist = createHarpist({
     addRipple(garden.harp.group.position.x + Math.cos(a) * r, garden.harp.group.position.z + Math.sin(a) * r, 0.4 + strength * 0.6);
   },
 });
+
+// Pieces to learn: one teacher beside each instrument.
+function teach(instrument, panel, strip) {
+  const teacher = createTeacher({ instrument, view: () => view });
+  const view = createLessonView(panel.el, {
+    strip,
+    onStart: (piece) => teacher.start(piece),
+    onStop: () => teacher.stop(),
+    onLevel: (level) => teacher.level(level),
+    onSection: (i) => teacher.section(i),
+    onListen: () => teacher.listen(),
+  });
+  return teacher;
+}
+const harpTeacher = teach(harpist, harpPanel, true), pianoTeacher = teach(pianist, pianoPanel, false);
 
 function gardenGesture(kind) {
   const pos = player.position;
@@ -1041,10 +1062,14 @@ function frame(now) {
   audio.setMoodScale(mood);
   harpist.tune(mood.sun < 0.5 ? 'minor' : 'major');
   harpPanel.show(explore && phase === 'journey' && player.sitting === 'harp');
+  if (harpist.seated) player.nod(harpTeacher.lesson ? -0.30 : -0.235);
+  if (pianist.seated) player.nod(pianoTeacher.lesson ? -0.50 : -0.36);
   pianoPanel.show(explore && phase === 'journey' && player.sitting === 'piano');
   if (atPiano !== pianist.seated && !(atPiano = pianist.seated)) pianist.leave();
   house.piano.update(dt);
   harpist.update(dt);
+  harpist.seated ? harpTeacher.update(dt) : harpTeacher.listening && harpTeacher.listen();
+  pianist.seated ? pianoTeacher.update(dt) : pianoTeacher.listening && pianoTeacher.listen();
   // The same slow fronts that cross the grass, heard from where one stands.
   audio.setAir({
     blow: mood.wind,
@@ -1182,7 +1207,7 @@ function frame(now) {
 setInterval(() => ui.refreshScore(), 1000);
 
 window.__tide = {
-  garden, shore, railway, harpist, pianist, house, ui, audio, clock,
+  harpTeacher, pianoTeacher, garden, shore, railway, harpist, pianist, house, ui, audio, clock,
   get album() { return album; },
   get look() { return look; },
   playAlbum, SHOTS, U, mood, camera, lights, renderer, scene, player, post, governor, clouds, shadows, mirror,

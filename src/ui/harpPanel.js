@@ -80,6 +80,12 @@ export function createHarpPanel({ onTune, onShift, onStand, onKey, onChord, onMi
       clearTimeout(lit.get(b));
       lit.set(b, setTimeout(() => b.classList.remove('lit'), 420));
     },
+    /** The strings to play next: their keys, or those of the nearest octave. */
+    mark(strings) {
+      const seen = keys.map((k) => stringFor(k.dataset.code, octave)).filter((i) => i >= 0), low = Math.min(...seen), high = Math.max(...seen);
+      const shown = new Set(strings.map((i) => { while (i < low) i += 7; while (i > high) i -= 7; return i; }));
+      for (const k of keys) k.classList.toggle('next', shown.has(stringFor(k.dataset.code, octave)));
+    },
     /** A string has sounded: its keys light up. */
     light(i) {
       for (const k of keys) if (stringFor(k.dataset.code, octave) === i) {

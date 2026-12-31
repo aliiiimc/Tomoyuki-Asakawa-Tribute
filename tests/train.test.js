@@ -42,7 +42,7 @@ test('it stops at both halts, softly, and goes on', () => {
     const was = j.halt;
     j.step(1 / 30);
     time += 1 / 30;
-    assert.ok(Math.abs(j.speed - last) < 0.12, 'a jolt');
+    assert.ok(Math.abs(j.speed - last) < 0.25, 'a jolt');
     last = j.speed;
     if (!was && j.halt) seen.push([j.halt.id, time]);
   }

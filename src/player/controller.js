@@ -384,5 +384,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     },
     setEnabled, teleportTo, pause, update,
     stand() { if (sitting) stand(); },
+    /** Tilts the head of someone seated at an instrument, to see it over what is written below. */
+    nod(to) { if (seat?.still) pitch = to; },
   };
 }

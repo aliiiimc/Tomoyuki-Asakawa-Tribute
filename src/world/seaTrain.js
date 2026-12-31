@@ -56,17 +56,19 @@ function car() {
     m.ink(RED, LACQUER, { jitter: 0.09 });
     both(s, step + 0.004, 1.83, -0.035);
   }
-  // Rails of cream and brass that run all round, and the fascia over the windows.
-  for (let i = 0; i < N; i++) {
-    const s = (i + 0.5) * step;
-    m.ink(CREAM, LACQUER);
-    both(s, step + 0.034, 0.075, 0.905, 0.085, 0.018);
-    both(s, step + 0.034, 0.26, 1.93, 0.07, 0.006);
-    m.ink(DARK, METAL);
-    both(s, step + 0.034, 0.05, -0.955, 0.08, 0.014);
-    m.ink(BRASS, METAL);
-    both(s, step + 0.034, 0.014, 0.957, 0.09, 0.022, 0.003);
-  }
+  // Rails of cream and brass that run all round, and the fascia over the windows:
+  // one length for each side, short pieces only where the ends turn.
+  const band = (h, y, d, out, bevel) => {
+    both(STRAIGHT / 2, STRAIGHT + 0.02, h, y, d, out, bevel);
+    for (let i = 0; i < 16; i++) both(STRAIGHT + (i + 0.5) * ARC / 16, ARC / 16 + 0.03, h, y, d, out, bevel);
+  };
+  m.ink(CREAM, LACQUER);
+  band(0.075, 0.905, 0.085, 0.018);
+  band(0.26, 1.93, 0.07, 0.006);
+  m.ink(DARK, METAL);
+  band(0.05, -0.955, 0.08, 0.014);
+  m.ink(BRASS, METAL);
+  band(0.014, 0.957, 0.09, 0.022, 0.003);
   // Pillars: whatever is left between the panes.
   const cuts = PANES.map(([c, w]) => [c - w / 2, c + w / 2]).concat(DOORS.map((d) => [d - 0.47, d + 0.47])).sort((a, b) => a[0] - b[0]);
   m.ink(CREAM, LACQUER);
@@ -95,7 +97,7 @@ function car() {
     both(d, 0.92, 0.035, -0.22, 0.24, 0.20);
   }
   // The roof is a shallow boat turned over; the ceiling follows it inside.
-  const dome = (y, high, grow) => m.sheet(150, 9, (u, v) => { const [x, z] = outline(u * ROUND), k = 1 - v; return [x * k * grow, y + high * (1 - k ** 3.2), (Math.abs(z) > LONG - NOSE ? Math.sign(z) * (LONG - NOSE) + (z - Math.sign(z) * (LONG - NOSE)) * k : z) * (0.35 + 0.65 * k ** 0.25) * grow, u * 30, v]; });
+  const dome = (y, high, grow) => m.sheet(110, 7, (u, v) => { const [x, z] = outline(u * ROUND), k = 1 - v; return [x * k * grow, y + high * (1 - k ** 3.2), (Math.abs(z) > LONG - NOSE ? Math.sign(z) * (LONG - NOSE) + (z - Math.sign(z) * (LONG - NOSE)) * k : z) * (0.35 + 0.65 * k ** 0.25) * grow, u * 30, v]; });
   m.ink(ROOF, LACQUER);
   dome(2.05, 0.47, 1.045);
   m.ink([0.74, 0.62, 0.42], PAINT);
@@ -270,7 +272,7 @@ export function createJourney() {
         return;
       }
       const d = left(next);
-      const wish = Math.min(CRUISE, Math.sqrt(2 * EASE * d) + 0.04);
+      const wish = Math.min(CRUISE, Math.sqrt(2 * EASE * d) + 0.02);
       speed = wish < speed ? wish : Math.min(wish, speed + EASE * dt);
       const go = speed * dt;
       if (go >= d || d < 0.02) { way = HALTS[next].way; speed = 0; stopped = next; rest = PAUSE; return; }

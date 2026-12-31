@@ -29,7 +29,7 @@ export function glide(from, back) {
 }
 
 /** The visitor's hands on the harp of the garden. It never plays by itself. */
-export function createHarpist({ canvas, camera, garden, audio, sounding, reachable, onNote, onChord, onChange }) {
+export function createHarpist({ canvas, camera, garden, audio, sounding, reachable, hear = () => null, onNote, onNext, onChord, onChange }) {
   const { harp, life } = garden;
   let tuning = TUNINGS[0], chosen = false, octave = 1;
   const fingers = new Map(); // one per pointer, so that ten can play on glass
@@ -45,14 +45,35 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     life.notes.emit(from, away, 1 - i / STRINGS);
     onNote?.(strength, i);
   }
+  /** In a lesson a string is asked by its letter, and sounds where the music wrote it. */
+  function taught(note, strength) {
+    const written = hear(note);
+    if (!written) return false;
+    for (const n of written) sound(n, strength);
+    return true;
+  }
+  /** One written note, with whatever its pedal must do for it. */
+  function sound(note, strength, delay = 0) {
+    const found = stringOf(note, lent || tuning);
+    if (!found) return;
+    last = found.i;
+    back = 1;
+    delay ? setTimeout(() => show(found.i, strength), delay * 1000) : show(found.i, strength);
+    if (sounding()) audio.string(found.i, natural(found.i) * 2 ** (found.pedal / 12), strength, (found.i / STRINGS - 0.5) * 0.9, 1, delay);
+  }
+  let lent = null; // the key of a lesson, while it lasts
+  const letterOf = (i) => next.find((n) => stringOf(n, lent || tuning)?.i % 7 === i % 7);
   function touch(i, strength) {
+    const asked = lent ? letterOf(i) : undefined;
+    if (asked !== undefined && taught(asked, strength)) return;
     last = i;
     back = 1;
     show(i, strength);
     if (!sounding()) return;
     audio.tuneStrings(tuning);
-    audio.string(i, pitchOf(i, tuning), strength, (i / STRINGS - 0.5) * 0.9);
+    audio.string(i, pitchOf(i, lent || tuning), strength, (i / STRINGS - 0.5) * 0.9);
   }
+  let next = [];
   let chord = [];
   /** A chord, rolled from the bottom as on a real harp. */
   function strum(n, strength = 0.6, up = 0) {
@@ -75,6 +96,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   }
   /** A key of a MIDI keyboard: the very note it bears, or the string of the style under it. */
   function key(note, strength, inStyle) {
+    if (lent && taught(note, strength)) return;
     const found = stringOf(note, tuning, inStyle);
     if (!found) return;
     const { i, pedal } = found;
@@ -150,6 +172,17 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     touch,
     strum,
     key,
+    // ---- what a teacher needs of the harp
+    begin(piece) { lent = { pedals: piece.pedals }; },
+    end() { lent = null; },
+    sound: (note, strength, delay) => sound(note, strength, delay),
+    showNext(notes) {
+      next = notes;
+      const strings = notes.map((n) => stringOf(n, lent || tuning)?.i).filter((i) => i !== undefined);
+      harp.show(strings);
+      onNext?.(strings);
+    },
+    hush: () => audio.dampStrings(),
     damp() {
       run = null;
       audio.dampStrings();

@@ -64,12 +64,12 @@ const stringVert = /* glsl */ `
 ${COMMON_UNIFORMS}
 attribute vec3 aFoot, aHead, aHue;
 attribute float aIndex;
-uniform vec2 uPluck[${STRINGS}]; // when, how hard
+uniform vec3 uPluck[${STRINGS}]; // when, how hard, and whether it is the next to be played
 varying vec3 vWorld, vHue;
 varying vec3 vLine; // across, along, how wide it swings
-varying float vGlow;
+varying float vGlow, vNext;
 void main(){
-  vec2 pl = uPluck[int(aIndex + 0.5)];
+  vec3 pl = uPluck[int(aIndex + 0.5)];
   float age = max(uTime - pl.x, 0.0), low = 1.0 - aIndex / ${(STRINGS - 1).toFixed(1)};
   float ring = pl.y * exp(-age * mix(2.6, 0.95, low));
   float s = position.y;
@@ -78,12 +78,13 @@ void main(){
   float swing = ring * (0.006 + 0.013 * low) * (sin(3.14159 * s) + 0.35 * sin(9.42478 * s) * exp(-age * 3.0));
   float dist = distance(p, cameraPosition), fine = max(0.0011 + 0.0011 * low, dist * 0.00092);
   vec3 side = normalize(cross(b - a, cameraPosition - p));
-  float w = fine + abs(swing);
+  float w = fine * (1.0 + 1.7 * pl.z) + abs(swing);
   p += side * position.x * w;
   vWorld = p;
   vHue = aHue;
   vLine = vec3(position.x, s, fine / w);
   vGlow = ring;
+  vNext = pl.z;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -93,7 +94,7 @@ ${NOISE}
 ${SKY}
 ${FOG}
 varying vec3 vWorld, vHue, vLine;
-varying float vGlow;
+varying float vGlow, vNext;
 void main(){
   float edge = smoothstep(1.0, 0.82, abs(vLine.x));
   // A vibrating string is brightest where it turns back.
@@ -101,6 +102,7 @@ void main(){
   float seen = mix(turnback, 1.0, smoothstep(0.5, 1.0, vLine.z)) * mix(0.30, 1.0, vLine.z);
   vec3 light = uSkyTop * 0.4 + uSkyMid * 0.35 + uSkyHorizon * 0.35 + (uMoonColor * 0.5 + uGlow * 0.4) * uSunPower * (0.4 + 0.6 * uMoonVisible);
   vec3 col = vHue * light * 1.15 + mix(vec3(0.35, 0.85, 1.0), vec3(1.0, 0.82, 0.5), uSun) * vGlow * 1.7;
+  col = mix(col, vec3(0.16, 1.25, 1.12) * (0.95 + 0.35 * sin(uTime * 3.2 - vLine.y * 5.0)), vNext);
   gl_FragColor = vec4(applyFog(col, vWorld), edge * clamp(0.80 * seen + vGlow * 0.35, 0.0, 1.0));
 }
 `;
@@ -123,7 +125,7 @@ export function createHarp() {
   inst('aHue', 3, (_, i) => (i % 7 === 0 ? [0.95, 0.16, 0.12] : i % 7 === 3 ? [0.14, 0.20, 0.55] : i < 12 ? [0.86, 0.72, 0.52] : [0.98, 0.93, 0.82])); // the low ones are wound with wire
   inst('aIndex', 1, (_, i) => [i]);
   g.instanceCount = STRINGS;
-  const uPluck = { value: lines.map(() => new THREE.Vector2(-100, 0)) };
+  const uPluck = { value: lines.map(() => new THREE.Vector3(-100, 0, 0)) };
   const strings = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uPluck }, vertexShader: stringVert, fragmentShader: stringFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   strings.name = 'Harp · strings';
   strings.frustumCulled = false;
@@ -141,7 +143,9 @@ export function createHarp() {
   return {
     group,
     middle: (i) => foot[i].clone().lerp(head[i], 0.5),
-    pluck(i, strength = 0.8) { uPluck.value[i].set(U.uTime.value, Math.min(1.2, strength)); },
+    pluck(i, strength = 0.8) { uPluck.value[i].setX(U.uTime.value).setY(Math.min(1.2, strength)); },
+    /** Lights the strings to touch next, and no others. */
+    show(which) { uPluck.value.forEach((v, i) => { v.z = which.includes(i) ? 1 : 0; }); },
     /** Strings crossed between two pointer positions, in the order the finger meets them. */
     sweep(p, q, camera) {
       const hits = [];

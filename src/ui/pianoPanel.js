@@ -61,7 +61,9 @@ export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi,
   onKeyNames(label);
   function mark(notes) {
     wanted = new Set(notes);
-    for (const [note, key] of byNote) key.classList.toggle('next', wanted.has(note));
+    // A note out of reach is shown in the nearest octave: it counts there too.
+    const shown = new Set([...wanted].map((n) => { while (n < base) n += 12; while (n >= base + SPAN) n -= 12; return n; }));
+    for (const [note, key] of byNote) key.classList.toggle('next', shown.has(note));
   }
 
   // Fingers slide from key to key, as on the real one.

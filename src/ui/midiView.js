@@ -16,6 +16,7 @@ export function createMidiView(panel, { usual, before = () => '', after = () => 
     button, line,
     set({ state, name, learning }) {
       button.classList.toggle('on', state === 'on');
+      panel.classList.toggle('with-midi', state === 'on');
       button.textContent = state === 'on' ? name : 'MIDI';
       line.hidden = state === 'off';
       help.hidden = state === 'on'; // the instrument needs the room
