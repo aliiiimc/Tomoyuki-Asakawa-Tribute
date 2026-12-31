@@ -8,7 +8,7 @@ const WALK = 5.4, RUN = 9.8, SWIM = 6.2;
 const BOUNDS = { west: -320, east: 210, north: -460, south: 318 };
 const damping = (speed, dt) => 1 - Math.exp(-dt * speed);
 
-export function createPlayerController({ canvas, camera, house, foliage, garden, shore, home = () => LANDMARKS[0], onStep, onInteract, onRipple, onPrompt, onReset }) {
+export function createPlayerController({ canvas, camera, house, foliage, garden, shore, railway, home = () => LANDMARKS[0], onStep, onInteract, onRipple, onPrompt, onReset }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pos = new THREE.Vector3(...LANDMARKS[0].pos);
   const standing = new THREE.Vector3();
@@ -49,10 +49,11 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
   });
 
   // Whatever can be sat at: in the garden, on the white shore, in the house.
-  const placeNear = () => garden.play.nearest(pos, yaw, swimming) || shore?.nearest(pos, swimming)
+  const placeNear = () => railway?.nearest(pos) || garden.play.nearest(pos, yaw, swimming) || shore?.nearest(pos, swimming)
     || (!swimming && house.isInside(pos) ? house.place : null);
   function nearestInteraction() {
-    if (sitting) return 'stand';
+    if (sitting) return seat?.steady ? 'alight' : 'stand';
+    if (grounded && railway?.nearest(pos)) return 'train';
     if (garden && (swimming || grounded)) {
       const near = garden.play.nearest(pos, yaw, swimming);
       if (near) return near.kind;
@@ -70,6 +71,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     return null;
   }
   function stand() {
+    if (seat?.hold?.()) return onInteract?.('hold');
     sitting = false;
     // Don't stand inside the furniture collider.
     pos.copy(seat?.leave ? seat.leave(standing) : standing);
@@ -79,7 +81,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
   function interact() {
     const kind = nearestInteraction();
     if (!kind) return;
-    if (kind === 'stand') return stand();
+    if (kind === 'stand' || kind === 'alight') return stand();
     if (kind === 'swing') {
       foliage.pushSwing(0.95);
     } else if (kind !== 'chair' && kind !== 'bench') {
@@ -131,7 +133,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     const floor = house.getFloorHeight(x, z);
     const deck = foliage.getPierFloorHeight?.(x, z);
     if (floor != null && floor >= land) return { y: floor, wood: true, ceiling: floor + 2.05 };
-    const boards = garden?.floorAt(x, z);
+    const boards = garden?.floorAt(x, z) || railway?.floorAt(x, z);
     const planks = deck != null ? deck : boards?.wood ? boards.y : null;
     if (boards && !boards.wood && boards.y >= land) return { y: boards.y, stone: true };
     if (planks != null && planks >= land) {
@@ -149,6 +151,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     foliage.resolveCollision?.(pos, RADIUS);
     garden?.resolveCollision(pos, RADIUS);
     shore?.resolveCollision(pos, RADIUS);
+    railway?.resolveCollision(pos, RADIUS);
   }
   function pause(on) {
     paused = on;
@@ -351,7 +354,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     if (!enabled) return;
     if (!Number.isFinite(pos.x + pos.y + pos.z + yaw + pitch)) teleportTo(home());
     const commands = input.read(dt);
-    if (sitting && !seat?.still && (commands.forward || commands.side)) stand();
+    if (sitting && !seat?.still && !seat?.steady && (commands.forward || commands.side)) stand();
     if (seat) seat.eye(pos);
     previous.copy(pos);
     if (!sitting && !paused) {

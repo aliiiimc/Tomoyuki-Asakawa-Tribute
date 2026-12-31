@@ -278,6 +278,40 @@ export function createAudio(mix) {
     if (k > 0.03 && !lapping) lap();
   }
 
+  // The sea train: water along the skirt, and a low roll that never keeps a
+  // beat. It goes by the white shore without a sound.
+  let rail = null, heard = 0;
+  function setTrain(level, pace) {
+    if (!ctx) return;
+    const k = level * (1 - calm);
+    if (!rail && k < 0.003) return;
+    if (!rail) {
+      const voice = (type, frequency, Q, share) => {
+        const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = airBuffer;
+        src.loop = true;
+        src.playbackRate.value = 0.7 + 0.2 * Math.random();
+        f.type = type;
+        f.frequency.value = frequency;
+        f.Q.value = Q;
+        g.gain.value = share;
+        src.connect(f).connect(g).connect(rail.out);
+        src.start(0, Math.random());
+        return f;
+      };
+      rail = { out: ctx.createGain() };
+      rail.out.gain.value = 0;
+      rail.out.connect(faders.sea);
+      rail.roll = voice('lowpass', 95, 0.7, 1.5);
+      rail.water = voice('bandpass', 720, 0.5, 0.20);
+    }
+    if (Math.abs(k - heard) < 0.002) return;
+    heard = k;
+    rail.out.gain.setTargetAtTime(k, ctx.currentTime, 0.35);
+    rail.roll.frequency.setTargetAtTime(60 + 55 * pace, ctx.currentTime, 0.4);
+    rail.water.frequency.setTargetAtTime(420 + 520 * pace, ctx.currentTime, 0.4);
+  }
+
   function setSea(on) {
     ensure();
     if (on === seaOn) return;
@@ -581,6 +615,7 @@ export function createAudio(mix) {
     setSea,
     setAir,
     setShore,
+    setTrain,
     setLevel(id, value) {
       mix[id] = value;
       if (faders[id]) faders[id].gain.setTargetAtTime(gainOf(value), ctx.currentTime, 0.06);

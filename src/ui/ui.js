@@ -688,7 +688,7 @@ export function createUI(h) {
     },
     setPrompt(kind) {
       const actions = {
-        chair: 'Rest by the window', bench: 'Sit by the sea', swing: 'Push the swing', stand: 'Stand up',
+        chair: 'Rest by the window', bench: 'Sit by the sea', swing: 'Push the swing', stand: 'Stand up', train: 'Board the train', alight: 'Get off',
         hammock: 'Lie in the hammock', cat: 'Stroke the cat', harp: 'Play the harp', piano: 'Play the piano', boat: 'Drift in the boat',
         flowers: 'Take some flowers', offer: 'Give them to the water', lantern: 'Set a lantern afloat',
         driftwood: 'Sit and look', walnut: 'Pick it up', sign: 'Read the sign',
@@ -696,7 +696,7 @@ export function createUI(h) {
       $('span', promptEl).textContent = actions[kind] || '';
       promptEl.classList.toggle('on', !!kind);
       // Once settled, the way out steps back and leaves the view alone.
-      promptEl.classList.toggle('settled', kind === 'stand');
+      promptEl.classList.toggle('settled', kind === 'stand' || kind === 'alight');
     },
     toast,
     wake,

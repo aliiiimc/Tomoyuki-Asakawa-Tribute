@@ -130,6 +130,26 @@ export const PRESETS = {
     waveHeight: 0.5, chop: 0.22, waveSpeed: 0.85, wind: 0.16, ripples: 0.0, petals: 0.0,
     exposure: 0.88, saturation: 1.02, contrast: 0.98, warmth: 0.03, grain: 0.14, vignette: 0.16, paint: 0.38, bloom: 0.85, fogDensity: 0.0006,
   },
+  // From the windows of the sea train: an evening that lasts as long as the ride.
+  railway: {
+    label: 'The sea railway',
+    skyTop: '#2c63bd', skyMid: '#8f9fd6', skyHorizon: '#ffcfa6', glow: '#ffbe8c', moonColor: '#ffdcae',
+    waterDeep: '#585c94', waterLight: '#ffd9bd', fogColor: '#d8a9ac', land: '#120f18',
+    moonElev: 11, moonAzim: 47, moonSize: 1.7, moonVisible: 1.0, sun: 1, sunPower: 1.7,
+    cloudCover: 0.60, cloudDark: 0.12, cloudSpeed: 0.2, cloudBreak: 0.5, glitter: 0.9, glitterWidth: 0.6,
+    waveHeight: 0.07, chop: 0.03, waveSpeed: 0.6, wind: 0.10, ripples: 0.0, petals: 0.0,
+    exposure: 0.94, saturation: 1.06, contrast: 0.98, warmth: 0.07, grain: 0.14, vignette: 0.20, paint: 0.42, bloom: 0.9, fogDensity: 0.0007,
+  },
+  // The same line after dark, with every lamp lit.
+  railwayNight: {
+    label: 'The sea railway, at night',
+    skyTop: '#081a45', skyMid: '#274a86', skyHorizon: '#8d9fc4', glow: '#dfe6f6', moonColor: '#f4f0ff',
+    waterDeep: '#0a2550', waterLight: '#e8efff', fogColor: '#3e5680', land: '#050810',
+    moonElev: 30, moonAzim: 40, moonSize: 2.0, moonVisible: 1.0, sun: 0, sunPower: 1.45,
+    cloudCover: 0.30, cloudDark: 0.05, cloudSpeed: 0.16, stars: 0.9, glitter: 1.0, glitterWidth: 0.5,
+    waveHeight: 0.07, chop: 0.03, waveSpeed: 0.6, wind: 0.08, petals: 0.0,
+    exposure: 1.20, saturation: 1.0, contrast: 1.0, warmth: -0.02, vignette: 0.28, paint: 0.4, bloom: 1.0, fogDensity: 0.0008,
+  },
   // And when the album is in its night, the same sand under the moon.
   nagisaNight: {
     label: 'The white shore, at night',
@@ -715,7 +735,7 @@ export const COMPASS = [
 
 // Presets offered in the Score editor, in a sensible emotional order.
 export const SCORE_PALETTE = [
-  'spring', 'hope', 'nagisa', 'joy', 'whisper', 'cascade',
+  'spring', 'hope', 'nagisa', 'railway', 'joy', 'whisper', 'cascade',
   'cold', 'torrent', 'salvation', 'neutral', 'ascent', 'dark',
   'memory', 'tears', 'sorrow', 'storm',
   'vastness', 'abyss', 'deep', 'emergence', 'surface',

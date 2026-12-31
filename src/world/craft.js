@@ -78,6 +78,9 @@ ${FOG}
 ${PAINTERLY_LIGHT}
 ${LAMPLIGHT}
 uniform sampler2D uWoodMap, uBarkMap, uDetailMap;
+#ifdef CABIN
+uniform float uCabin;
+#endif
 ${SPRAY}
 ${WHITE_GROUND}
 // Slope of the stone's grain in x and y, and its height in z.
@@ -168,6 +171,14 @@ void main(){
   if (kind != 5 && kind != 7) albedo = mix(albedo, vec3(0.84, 0.88, 0.93), uSnow * smoothstep(0.5, 0.88, N.y) * smoothstep(0.3, 1.0, vWorld.y) * 0.85);
 
   vec3 col = painterlyLight(albedo, N, V, rough, thin, ao);
+  #ifdef CABIN
+    // Inside the car the sky only comes through the windows; the globes do the rest.
+    if (abs(vLocal.x) < 1.285 && abs(vLocal.z) < 6.25 && vLocal.y > -0.01 && vLocal.y < 2.36){
+      vec3 globe = vec3(0.0, 2.05, clamp(floor(vLocal.z / 3.4 + 0.5), -1.0, 1.0) * 3.4) - vLocal;
+      float d2 = dot(globe, globe);
+      col = col * mix(0.66, 0.5, uCabin) + albedo * vec3(1.62, 1.02, 0.52) * mix(0.16, 0.95, uCabin) / (0.7 + d2 * 0.42);
+    }
+  #endif
   col += albedo * lampLight(vWorld, N) + light;
   if (gloss > 0.0){
     vec3 R = reflect(-V, N);

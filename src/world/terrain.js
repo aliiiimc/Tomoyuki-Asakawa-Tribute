@@ -347,6 +347,7 @@ export const LANDMARKS = [
   { id: 'garden', label: 'The Garden', jp: '庭', pos: [-56, terrainHeight(-56, 118) + 1.7, 118], yaw: 2.09, pitch: 0.04 },
   { id: 'room', label: 'The Room', jp: '部屋', pos: [HOUSE_POS.x + 0.4, HOUSE_FLOOR_Y + 1.62, HOUSE_POS.z + 1.2], yaw: HOUSE_POS.rotY, pitch: -0.02 },
   { id: 'piano', label: 'The Piano', jp: '海辺のピアノ', pos: [HOUSE_POS.x + 0.08, HOUSE_FLOOR_Y + 1.62, HOUSE_POS.z - 0.82], yaw: HOUSE_POS.rotY, pitch: -0.2 },
+  { id: 'train', label: 'The Sea Train', jp: '海の電車', pos: [-127.5, 1.15 + 1.68, PIER_POS.z - 32.4], yaw: -0.15, pitch: 0.0 },
   { id: 'white', label: 'The White Shore', jp: '白い渚', pos: [12.4, terrainHeight(12.4, 125) + 1.7, 125], yaw: Math.PI - 0.06, pitch: -0.05 },
   { id: 'deep', label: 'The Deep', jp: '群青', pos: [-70, -18, -140], yaw: 0, pitch: -0.15 },
   // The water garden, one shore after another.

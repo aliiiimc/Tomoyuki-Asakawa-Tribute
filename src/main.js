@@ -29,6 +29,7 @@ import { nearGarden, stillness } from './world/lagoon.js';
 import { createWhiteShore } from './world/whiteCraft.js';
 import { atWhiteShore } from './world/whiteShore.js';
 import { createHouse } from './world/house.js';
+import { createSeaTrain } from './world/seaTrain.js';
 import { createWayfinder } from './ui/wayfinder.js';
 import { createPlayerController } from './player/controller.js';
 import { OCTAVES, createHarpist } from './player/harpist.js';
@@ -72,6 +73,7 @@ const foliage = createFoliage({ lowPower });
 const garden = createGarden({ lowPower });
 const shore = createWhiteShore({ lowPower });
 const house = createHouse(PR);
+const railway = createSeaTrain({ lowPower });
 const weather = createWeather(PR);
 const lights = createLights(PR);
 const photos = createPhotos();
@@ -87,6 +89,7 @@ scene.add(
   garden.group,
   shore.group,
   house.group,
+  railway.group,
   weather.group,
   lights.group,
   photos.mesh,
@@ -189,6 +192,7 @@ const player = createPlayerController({
   foliage,
   garden,
   shore,
+  railway,
   home,
   onStep: (surf, strength) => {
     if (surf === 'sand') shore.prints.step(player.position, player.yaw);
@@ -204,6 +208,10 @@ const player = createPlayerController({
       ui.toast('Resting by the window', 2200);
     } else if (kind === 'bench') {
       ui.toast('Overlooking the endless tide', 2200);
+    } else if (kind === 'train') {
+      ui.toast('Round the island, and back to where you like', 4200);
+    } else if (kind === 'hold') {
+      ui.toast(railway.asked ? `You get off at the next halt: ${railway.journey.next.name}` : 'You stay on', 3600);
     } else if (kind === 'piano') {
       pianist.prepare();
       midi.resume();
@@ -393,6 +401,19 @@ function updateRefuge(dt, jump) {
   lerpMood(target, copyMood(tmpMood, target), refuge, away);
 }
 
+// On the sea train it is evening, and the water lies flat, for as long as one rides.
+const ride = newMood();
+let riding = 0;
+function updateRide(dt) {
+  const goal = railway.aboard && phase === 'journey' && explore && !free ? 1 : 0;
+  riding += (goal - riding) * (1 - Math.exp(-dt * (goal ? 0.28 : 0.8)));
+  if (!goal && riding < 0.004) riding = 0;
+  if (!riding) return;
+  const day = THREE.MathUtils.smoothstep(target.sun, 0.15, 0.55);
+  lerpMood(ride, copyMood(tmpMood, preset('railwayNight')), preset('railway'), day);
+  lerpMood(target, copyMood(tmpMood, target), ride, riding);
+}
+
 // Whoever wanders over to the other record's shore hears about it.
 let strayed = 0, inviteAt = 0;
 function updateInvite(dt) {
@@ -503,6 +524,7 @@ const ui = createUI({
   },
   onToggleMode: toggleMode,
   onTravel: (lm) => {
+    if (lm.id === 'train') railway.journey.arrive('pier');
     setExplore(true, lm);
     ui.toast(`${lm.label} · ${lm.jp}`, 2400);
   },
@@ -924,6 +946,7 @@ function frame(now) {
     }
   }
   updateRefuge(dt, snap);
+  updateRide(dt);
   if (forced.mood) copyMood(target, preset(forced.mood));
   if (forced.shot && SHOTS[forced.shot]) {
     const fs = SHOTS[forced.shot];
@@ -1041,6 +1064,9 @@ function frame(now) {
   updateSleep(dt);
   updateInvite(dt);
   house.update && house.update(elapsed, mood);
+  if (railway.update(dt, elapsed, camera.position, explore && phase === 'journey', 1 - 0.85 * mood.sun) === 'arrived' && railway.asked) player.stand();
+  const pace01 = railway.journey.speed / 10.5;
+  audio.setTrain(!generatedSound || !railway.group.visible ? 0 : pace01 * (railway.aboard ? 0.10 : 0.16 / (1 + railway.distance(camera.position) ** 2 / 500)), pace01);
   weather.update(camera, mood);
   lights.update(camera, mood, dt);
   photos.update(camera, mood, explore);
@@ -1058,7 +1084,8 @@ function frame(now) {
     }
   }
   const improvising = phase === 'journey' && clock.mode === 'drift' && clock.playing && generatedSound && !free;
-  if (improvising && album.region !== 'garden' && away < 0.3) {
+  // Never over somebody's playing, nor on the sea train.
+  if (improvising && album.region !== 'garden' && away < 0.3 && !riding && !pianist.seated) {
     noteTimer -= dt;
     if (noteTimer <= 0) {
       const busy = 0.1 + mood.ripples * 0.45 + mood.sparks * 0.3 + mood.fireflies * 0.3 + mood.falling * 1.2 + mood.flute * 0.2;
@@ -1155,7 +1182,7 @@ function frame(now) {
 setInterval(() => ui.refreshScore(), 1000);
 
 window.__tide = {
-  garden, shore, harpist, pianist, house, ui, audio, clock,
+  garden, shore, railway, harpist, pianist, house, ui, audio, clock,
   get album() { return album; },
   get look() { return look; },
   playAlbum, SHOTS, U, mood, camera, lights, renderer, scene, player, post, governor, clouds, shadows, mirror,
