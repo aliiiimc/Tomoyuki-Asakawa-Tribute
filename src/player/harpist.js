@@ -84,9 +84,9 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     return i >= 0;
   }
   canvas.addEventListener('pointermove', (e) => {
-    // Seated, a mouse only has to brush the strings; elsewhere one must press.
-    const can = reachable(), last = fingers.get(e.pointerId), held = !!last?.held;
-    if (!can || (!held && (can !== 'seated' || e.pointerType !== 'mouse'))) { fingers.delete(e.pointerId); return; }
+    // A mouse only has to brush the strings; a finger must press.
+    const last = fingers.get(e.pointerId), held = !!last?.held;
+    if (!reachable() || (!held && e.pointerType !== 'mouse')) { fingers.delete(e.pointerId); return; }
     at(e, p);
     if (last) {
       const pace = Math.hypot((p.x - last.x) * camera.aspect, p.y - last.y) / Math.max(8, e.timeStamp - last.time) * 1000;
@@ -119,7 +119,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       tuning = TUNINGS.find((t) => t.id === id) || tuning;
       if (sounding()) audio.tuneStrings(tuning);
       change();
-      if (reachable() === 'seated') strum(0, 0.5); // one hears what was chosen
+      if (reachable()) strum(0, 0.5); // one hears what was chosen
     },
     shift(by) {
       octave = clamp(octave + by, 0, OCTAVES - 1);
@@ -147,7 +147,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     update(dt) {
       if (!run) return;
       run.clock += dt;
-      if (reachable() !== 'seated') { run = null; return; }
+      if (!reachable()) { run = null; return; }
       while (run.clock >= PACE) {
         run.clock -= PACE;
         const { at: i, step } = run;
@@ -163,7 +163,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   // Seated, the whole keyboard belongs to the harp. Listening first keeps every
   // other shortcut of the page quiet; Escape alone goes through, to stand up.
   addEventListener('keydown', (e) => {
-    if (reachable() !== 'seated' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape' || e.key === 'Tab') return;
+    if (!reachable() || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape' || e.key === 'Tab') return;
     if (e.target.closest?.('textarea,input,select,[contenteditable]')) return;
     const { code } = e, i = stringFor(code, octave), n = /^Digit[1-9]$/.test(code) ? Number(code.at(-1)) - 1 : -1, act = {
       Space: api.glissando, Enter: () => {}, Backspace: api.damp,

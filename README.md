@@ -90,8 +90,8 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   `V` et le bouton de mode basculent entre **Explore** et **Cinema**.
 - **Drift without music** : une mer, du vent, de la pluie, des pas sur le sable/bois/herbe
   et une harpe générés (Web Audio, gammes japonaises *yo*, *hirajōshi*, *insen*) remplacent l'album.
-- **Interactions** : cliquer ou appuyer sur `R` pour créer un cercle de lumière et une
-  note de harpe (sur la côte ; dans *Dream*, un clic reste muet) ; appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
+- **Interactions** : cliquer ou appuyer sur `R` pour créer un cercle de lumière sur l'eau.
+  Un clic ne joue jamais de note, dans aucun des deux albums. Appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
   de la chaise de la chambre pour contempler la mer par la fenêtre.
 - **Au jardin d'eau** (`E` près de chaque chose) : s'allonger dans le **hamac** jusqu'à
   s'endormir et se réveiller à une autre saison, **jouer de la harpe** (voir plus bas), dériver en **barque**, prendre

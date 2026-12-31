@@ -178,12 +178,6 @@ function addRipple(x, z, strength = 1) {
   ripIdx = (ripIdx + 1) % U.uRipples.value.length;
 }
 
-// A note of the harp in answer to a gesture. Not in Dream: there the harp is a
-// real one, in the middle of the water, and only sounds under a hand.
-function echo(height, strength) {
-  if (generatedSound && album.region !== 'garden') audio.pluck(height, strength);
-}
-
 // ---------------------------------------------------------------- first-person player controller
 const player = createPlayerController({
   canvas,
@@ -202,20 +196,18 @@ const player = createPlayerController({
     else if (kind === 'walnut') ui.toast(WALNUT_WORDS[shore.find(place.id) - 1], 6400);
     else if (kind === 'sign') ui.toast('“Pliocene Coast”, on smooth porcelain. The name is from Miyazawa’s galactic railroad.', 6000);
     else if (kind === 'swing') {
-      [0.42, 0.58, 0.72].forEach((h, i) => setTimeout(() => echo(h, 0.45), i * 160));
       ui.toast('The swing sways in the breeze', 2000);
     } else if (kind === 'chair') {
-      echo(0.32, 0.35);
       ui.toast('Resting by the window', 2200);
     } else if (kind === 'bench') {
-      echo(0.52, 0.4);
       ui.toast('Overlooking the endless tide', 2200);
     } else gardenGesture(kind);
   },
+  // A click draws a circle on the water, and never a note: neither here nor
+  // anywhere else. Only the strings of the harp sound under a hand.
   onRipple: (x, z) => {
     addRipple(x, z, 1.3);
     garden.life.koi.call(x, z);
-    echo(0.35 + Math.random() * 0.45, clock.mode === 'album' ? 0.35 : 0.65);
   },
   onPrompt: (kind) => ui.setPrompt(kind),
   onReset: () => {
@@ -249,9 +241,7 @@ const harpist = createHarpist({
   audio,
   sounding: () => generatedSound,
   reachable() {
-    if (phase !== 'journey' || ui.panel) return false;
-    if (explore) return player.sitting === 'harp' ? 'seated' : false;
-    return camera.position.distanceTo(garden.harp.group.position) < 16 ? 'cinema' : false;
+    return phase === 'journey' && !ui.panel && explore && player.sitting === 'harp';
   },
   onChange: (state) => harpPanel.set(state),
   onChord: (n) => harpPanel.chord(n),
@@ -269,7 +259,6 @@ function gardenGesture(kind) {
     harpist.prepare();
     ui.toast(matchMedia('(pointer: coarse)').matches ? 'Slide your fingers across the strings' : 'Play it with the keyboard, or sweep the strings with the mouse', 4600);
   } else if (kind === 'hammock') {
-    if (generatedSound) audio.chime(0.6);
     ui.toast('Nothing to do until evening', 2800);
   } else if (kind === 'cat') {
     garden.life.pet();
@@ -415,7 +404,6 @@ const ui = createUI({
     const p = camera.position;
     addRipple(p.x + (Math.random() - 0.5) * 20, p.z - 40, 1.4);
     if (regionOf(p) === 'garden') garden.life.floats.release(p.x + fwd.x * 6, p.z + fwd.z * 6);
-    [0.3, 0.45, 0.6].forEach((h, i) => setTimeout(() => echo(h, 0.5), i * 260));
   },
   onAgain: () => restartFromEnd(true),
   onSound: () => setSound(!generatedSound),
@@ -433,7 +421,6 @@ const ui = createUI({
     saveMix(mix);
   },
   onMixHeard: (id) => {
-    if (id === 'harp') audio.pluck(0.45, 0.6);
     if (id === 'steps') [0, 420].forEach((ms) => setTimeout(() => audio.playStep('sand', 0.8), ms));
   },
   getLook: () => look.id,
@@ -670,7 +657,6 @@ canvas.addEventListener('pointerdown', (e) => {
     addRipple(hit.x, hit.z, 1.2);
     garden.life.koi.call(hit.x, hit.z);
   }
-  echo(1 - e.clientY / innerHeight, clock.mode === 'album' ? 0.35 : 0.7);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => addEventListener(ev, () => (pointerHeld = false)));
 
@@ -699,10 +685,7 @@ function updateHold(t, dt) {
     hold.age += dt;
     if (pointerHeld) hold.dist += (30 - hold.dist) * Math.min(1, dt * 0.8);
     else hold.dist += dt * (0.5 + hold.age * 0.012);
-    if (hold.dist > 190) {
-      hold.state = 'gone';
-      echo(0.15, 0.4);
-    }
+    if (hold.dist > 190) hold.state = 'gone';
     if (hold.age > 4 && hold.dist < 180) hintText = pointerHeld ? 'Keep holding' : 'Hold to keep it close';
   }
   if (hold.state === 'leaving') {

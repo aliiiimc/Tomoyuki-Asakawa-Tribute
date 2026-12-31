@@ -484,7 +484,6 @@ export function createAudio(mix) {
     warmStrings,
     tuneStrings,
     dampStrings,
-    chime: (k) => ctx && garden.chime(k),
     purr: (seconds) => ctx && garden.purr(seconds),
     playStep,
     playSplash,
