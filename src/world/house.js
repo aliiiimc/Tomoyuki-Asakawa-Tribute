@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { batchAtelier, dressAtelier } from './atelier.js';
 import { U } from '../engine/uniforms.js';
 import { onLayers, SHADOW, MIRROR } from '../render/layers.js';
+import { createPiano } from './piano.js';
 import { NOISE, COMMON_UNIFORMS, SKY, FOG, PAINTERLY_LIGHT } from '../gl/chunks.js';
 import { HOUSE_POS, HOUSE_FLOOR_Y, terrainHeight } from './terrain.js';
 import {
@@ -19,6 +20,7 @@ const W = 6.2;   // local x: [-3.1, +3.1]
 const D = 6.8;   // local z: [-3.4 (window facing sea), +3.4 (entry shōji doorway)]
 const H = 3.35;  // interior ceiling height
 const WIN = { x0: -1.65, x1: 1.65, y0: 0.78, y1: 2.68, z: -D / 2 };
+const PIANO = { x: -0.02, z: -2.66 };
 const DOOR = { x0: -0.95, x1: 0.95, y1: 2.32, z: D / 2 };
 
 const stdVert = /* glsl */ `
@@ -27,8 +29,30 @@ varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vRoom; // room-local coordinates for analytical AO & window projection!
 uniform mat4 uInvHouse;
+#ifdef INKED
+attribute vec3 aColor;
+attribute float aKind;
+varying vec3 vInk;
+flat varying float vKind;
+#endif
+#ifdef KEYS
+attribute float aKey;
+uniform vec2 uKeys[KEYS]; // how far down, how much it is to be played next
+varying float vNext;
+#endif
 void main(){
-  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec3 pos = position;
+  #ifdef INKED
+    vInk = aColor;
+    vKind = aKind;
+  #endif
+  #ifdef KEYS
+    // A key turns about a point far behind the fall.
+    vec2 key = uKeys[int(aKey + 0.5)];
+    pos.y -= 0.0105 * key.x * smoothstep(-0.02, 0.195, position.z);
+    vNext = key.y;
+  #endif
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
   vWorld = wp.xyz;
   vRoom = (uInvHouse * wp).xyz;
   vNormal = normalize(mat3(modelMatrix) * normal);
@@ -46,16 +70,26 @@ ${SKY}
 ${FOG}
 ${PAINTERLY_LIGHT}
 uniform vec3 uColor;
-uniform vec3 uLampPos;
+uniform vec3 uLampPos, uWindowDir;
 uniform float uRough, uMode, uWindowGlow, uRoofSnow, uUvScale;
 uniform sampler2D uMap;
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vRoom;
+#ifdef INKED
+varying vec3 vInk;
+flat varying float vKind;
+#endif
+#ifdef KEYS
+varying float vNext;
+#endif
 
 void main(){
   vec3 N = normalize(vNormal);
+  #ifdef INKED
+    if (!gl_FrontFacing) N = -N;
+  #endif
   vec3 V = normalize(cameraPosition - vWorld);
   vec2 uv = vUv * uUvScale;
 
@@ -73,6 +107,17 @@ void main(){
     }
   }
 
+  float polish = 0.0;
+  #ifdef INKED
+    // Many matters in one piece: the vertex says which (kit.js).
+    base = vInk;
+    if (vKind > 1.5 && vKind < 2.5) polish = 0.75;
+    if (vKind > 5.5) polish = 1.6;
+    #ifndef KEYS
+      if (polish > 0.5 && polish < 1.0) base *= 0.35 + 1.75 * texture2D(uMap, vUv * vec2(0.8, 0.42) + 0.1).r;
+    #endif
+  #endif
+
   // Analytical Room Corner & Crevice Ambient Occlusion (grounds walls, ceiling, floor & furniture!)
   float ao = 1.0;
   bool insideBox = abs(vRoom.x) < 3.18 && abs(vRoom.z) < 3.48 && vRoom.y > -0.1 && vRoom.y < 3.45;
@@ -89,7 +134,9 @@ void main(){
 
     // Soft furniture contact shadows on the floor (y near 0)
     if (vRoom.y < 0.08){
-      float sChair = exp(-dot(vRoom.xz - vec2(0.75, -1.55), vRoom.xz - vec2(0.75, -1.55)) * 5.5) * 0.48;
+      float sChair = exp(-dot(vRoom.xz - vec2(2.15, -2.35), vRoom.xz - vec2(2.15, -2.35)) * 5.5) * 0.48;
+      vec2 fromPiano = max(abs(vRoom.xz - vec2(-0.02, -2.80)) - vec2(0.72, 0.20), 0.0), fromStool = vRoom.xz - vec2(-0.02, -2.04);
+      sChair = max(sChair, max(0.60 * exp(-dot(fromPiano, fromPiano) * 26.0), 0.40 * exp(-dot(fromStool, fromStool) * 9.0)));
       float sTable = exp(-dot(vRoom.xz - vec2(-1.75, -2.55), vRoom.xz - vec2(-1.75, -2.55)) * 6.0) * 0.52;
       float sLamp  = exp(-dot(vRoom.xz - vec2(-2.22, -2.10), vRoom.xz - vec2(-2.22, -2.10)) * 9.0) * 0.42;
       float sShelf = smoothstep(0.55, 0.05, abs(vRoom.x - (-2.78))) * smoothstep(1.35, 0.6, abs(vRoom.z - 0.35)) * 0.50;
@@ -120,6 +167,16 @@ void main(){
   float flicker = 0.94 + 0.06 * sin(uTime * 4.3) * sin(uTime * 2.7);
   vec3 lampLight = vec3(1.18, 0.76, 0.38) * att * flicker;
   col += base * lampLight * ndl * 0.82 * ao;
+
+  if (polish > 0.0){
+    // French polish gives back the lamp, and the brightness of the window.
+    vec3 R = reflect(-V, N);
+    float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0), window = smoothstep(0.25, 0.95, dot(R, normalize(uWindowDir)));
+    col += polish * (polish > 1.0 ? base * 1.6 : vec3(1.0)) * (f * (uSkyHorizon * 0.55 + uGlow * 0.25) * window * 0.8 + vec3(1.0, 0.72, 0.38) * pow(max(dot(R, L), 0.0), 60.0) * att * 0.5);
+  }
+  #ifdef KEYS
+    col = mix(col, vec3(0.10, 0.92, 0.86) * (0.55 + 0.25 * sin(uTime * 3.0)) + col * 0.4, vNext);
+  #endif
 
   // Warm reflected light under the porch eaves, with a falloff at the stairs.
   if (vRoom.z > 3.46) {
@@ -322,6 +379,7 @@ export function createHouse(pixelRatio) {
         ...U,
         uColor: { value: new THREE.Color(color) },
         uLampPos: { value: lampWorld },
+        uWindowDir: { value: new THREE.Vector3(0, 0, -1) },
         uInvHouse: { value: invMat },
         uRough: { value: rough },
         uMode: { value: mode },
@@ -333,6 +391,17 @@ export function createHouse(pixelRatio) {
       vertexShader: stdVert,
       fragmentShader: archFrag,
     });
+
+  const windowDir = new THREE.Vector3(0, 0.12, -1).transformDirection(group.matrixWorld);
+  /** For things assembled in the workshop (kit.js), standing in the light of this room. */
+  const inked = (keys = null) => {
+    const m = makeMat('#ffffff', { rough: 0.42 });
+    m.uniforms.uWindowDir = { value: windowDir };
+    if (keys) m.uniforms.uKeys = keys;
+    m.defines = { INKED: 1, ...(keys && { KEYS: keys.value.length }) };
+    m.side = THREE.DoubleSide;
+    return m;
+  };
 
   const plasterMat = makeMat('#dfd8ca', { rough: 0.92, mode: 2, map: plasterTex, uvScale: 2.2 });
   const extPlasterMat = makeMat('#cfc7b6', { rough: 0.94, mode: 2, map: plasterTex, uvScale: 2.2, roofSnow: true });
@@ -575,8 +644,9 @@ export function createHouse(pixelRatio) {
   crestRail.position.set(0, 0.98, 0.23);
   crestRail.rotation.x = 0.08;
   chair.add(crestRail);
-  chair.position.set(0.75, 0, -1.55);
-  chair.rotation.y = 0.35;
+  // Beside the window: the middle of it belongs to the piano.
+  chair.position.set(2.15, 0, -2.35);
+  chair.rotation.y = 0.62;
   group.add(chair);
 
   // Round Turned-Pedestal Cedar Side Table, Celadon Vase & 3D Sculpted Daisies
@@ -737,7 +807,7 @@ export function createHouse(pixelRatio) {
   function toWorld(lx, ly, lz) {
     return new THREE.Vector3(lx, ly, lz).applyMatrix4(group.matrixWorld);
   }
-  const chairWorld = toWorld(0.75, 0.95, -1.55);
+  const chairWorld = toWorld(2.15, 0.95, -2.35);
   const windowLookWorld = toWorld(-0.4, 1.35, -16.0);
 
   function getFloorHeight(x, z) {
@@ -792,7 +862,9 @@ export function createHouse(pixelRatio) {
     }
     if (ly < 2.65 && Math.abs(lx) < hw && Math.abs(lz) < hd) {
       // Chair, pedestal table, floor lamp, low bookshelf and record cabinet.
-      pushOutRect(.44-radius, 1.06+radius, -1.85-radius, -1.22+radius);
+      pushOutRect(1.84-radius, 2.46+radius, -2.66-radius, -2.03+radius);
+      pushOutRect(PIANO.x-.75-radius, PIANO.x+.75+radius, -3.4, PIANO.z+.26+radius);
+      pushOutRect(PIANO.x-.26-radius, PIANO.x+.26+radius, PIANO.z+.2, PIANO.z+.78+radius);
       pushOutRect(-2.12-radius, -1.37+radius, -2.92-radius, -2.18+radius);
       pushOutRect(-2.39-radius, -2.05+radius, -2.27-radius, -1.92+radius);
       pushOutRect(-3.04-radius, -2.49+radius, -.58-radius, 1.28+radius);
@@ -802,10 +874,20 @@ export function createHouse(pixelRatio) {
     return moved;
   }
 
+  const piano = createPiano(inked);
+  piano.group.position.set(PIANO.x, 0, PIANO.z);
+  group.add(piano.group);
   onLayers(group, SHADOW, MIRROR);
 
+  const at = toWorld(PIANO.x, 0, PIANO.z + 0.6);
   return {
     group,
+    piano,
+    /** The one thing to sit at, in the terms of the garden's places. */
+    place: {
+      kind: 'piano', at, reach: 2.2,
+      seat: { still: true, enter: () => ({ yaw: HOUSE_POS.rotY, pitch: -0.36 }), eye: (out) => out.copy(toWorld(PIANO.x, 1.45, PIANO.z + 1.38)) },
+    },
     toWorld,
     chairWorld,
     windowLookWorld,

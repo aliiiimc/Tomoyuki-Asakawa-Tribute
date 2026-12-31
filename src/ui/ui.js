@@ -689,7 +689,7 @@ export function createUI(h) {
     setPrompt(kind) {
       const actions = {
         chair: 'Rest by the window', bench: 'Sit by the sea', swing: 'Push the swing', stand: 'Stand up',
-        hammock: 'Lie in the hammock', cat: 'Stroke the cat', harp: 'Play the harp', boat: 'Drift in the boat',
+        hammock: 'Lie in the hammock', cat: 'Stroke the cat', harp: 'Play the harp', piano: 'Play the piano', boat: 'Drift in the boat',
         flowers: 'Take some flowers', offer: 'Give them to the water', lantern: 'Set a lantern afloat',
         driftwood: 'Sit and look', walnut: 'Pick it up', sign: 'Read the sign',
       };

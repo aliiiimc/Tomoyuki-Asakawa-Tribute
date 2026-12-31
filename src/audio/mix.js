@@ -2,7 +2,7 @@
 // the audio engine so that it can be read, stored and tested without one.
 export const CHANNELS = [
   { id: 'album', label: 'Album' }, // only while the recording plays
-  { id: 'harp', label: 'Harp' },
+  { id: 'harp', label: 'Harp, piano' },
   { id: 'sea', label: 'Sea', ambient: true },
   { id: 'wind', label: 'Wind', ambient: true },
   { id: 'rain', label: 'Rain', ambient: true },

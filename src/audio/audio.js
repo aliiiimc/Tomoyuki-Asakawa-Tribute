@@ -9,6 +9,7 @@
 
 import { gainOf } from './mix.js';
 import { createGardenSound } from './gardenSound.js';
+import { ROOTS, damped, hertz, renderKey, rootOf } from './pianoVoice.js';
 import { STRINGS, TUNINGS, natural, renderAir, renderString, renderSympathy } from './harpVoice.js';
 
 const SCALES = {
@@ -17,11 +18,11 @@ const SCALES = {
   insen: [0, 1, 5, 7, 10],     // nocturnal contemplative (Deep / Rain)
 };
 const BASE_HZ = 146.83; // D3
-const HARP = 0.21, ANSWER = 0.055, ECHO = 0.30;
+const HARP = 0.21, ANSWER = 0.055, ECHO = 0.30, PIANO = 0.29;
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, answer, far, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, pianoBus, answer, far, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
@@ -90,6 +91,13 @@ export function createAudio(mix) {
     far.gain.value = ECHO * shape.echo * 2;
     harpBus.connect(air).connect(far).connect(faders.harp);
     answer.connect(air);
+    // The piano stands in a small room: closer, with little of that air.
+    pianoBus = ctx.createGain();
+    pianoBus.gain.value = PIANO;
+    pianoBus.connect(faders.harp);
+    const room = ctx.createGain();
+    room.gain.value = 0.42;
+    pianoBus.connect(room).connect(air);
     faders.sea.connect(reverb);
 
     stepBus = ctx.createGain();
@@ -300,7 +308,7 @@ export function createAudio(mix) {
   }
   function bendStrings(cents) {
     bent = cents;
-    for (const { src } of sounding.values()) src.detune?.setTargetAtTime(cents, ctx.currentTime, 0.012);
+    for (const { src } of [...sounding.values(), ...pressed.values()]) src.detune?.setTargetAtTime(cents, ctx.currentTime, 0.012);
   }
   /** One string under a finger. `freq` is what its pedal makes of it; two
    * voices share a string only when `name` tells them apart. */
@@ -377,6 +385,80 @@ export function createAudio(mix) {
       if (!order.length && !room) { warming = false; return; }
       room ? roomOf(room) : stringBuffer(order.shift());
       setTimeout(next, 16);
+    };
+    next();
+  }
+
+  // ---- the piano of the house
+  const keys = new Map(), pressed = new Map(), held = new Set(); // recordings, voices, keys that only the pedal holds
+  let pedal = false;
+  function keyBuffer(root) {
+    if (keys.has(root)) return keys.get(root);
+    const [left, right] = renderKey(root, ctx.sampleRate), buf = ctx.createBuffer(2, left.length, ctx.sampleRate);
+    buf.copyToChannel(left, 0);
+    buf.copyToChannel(right, 1);
+    keys.set(root, buf);
+    return buf;
+  }
+  function quiet(note, seconds) {
+    const voice = pressed.get(note);
+    if (!voice) return;
+    pressed.delete(note);
+    held.delete(note);
+    const now = ctx.currentTime;
+    voice.g.gain.cancelScheduledValues(now);
+    voice.g.gain.setTargetAtTime(0, now, seconds);
+    voice.src.stop(now + seconds * 7);
+  }
+  /** A key goes down. */
+  function strike(note, velocity = 0.6) {
+    ensure();
+    if (ctx.state === 'suspended') ctx.resume();
+    quiet(note, 0.03);
+    const v = Math.max(0.04, Math.min(1, velocity)), root = rootOf(note), f = hertz(note);
+    const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
+    src.buffer = keyBuffer(root);
+    src.playbackRate.value = 2 ** ((note - root) / 12);
+    if (bent && src.detune) src.detune.value = bent;
+    // A harder felt for a harder blow.
+    soft.type = 'lowpass';
+    soft.Q.value = 0.25;
+    soft.frequency.value = Math.min(18000, (f * (1.6 + 13 * v * v) + 380 + 3600 * v * v) * 2 ** ((shape.brightness - 0.5) * 3));
+    g.gain.value = 1.1 * v ** 1.25;
+    src.connect(soft).connect(g);
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = (note - 64.5) / 87 * 0.7;
+      g.connect(p).connect(pianoBus);
+    } else g.connect(pianoBus);
+    src.start();
+    const voice = { src, g };
+    pressed.set(note, voice);
+    src.onended = () => { if (pressed.get(note) === voice) { pressed.delete(note); held.delete(note); } };
+  }
+  /** A key comes back up, and its damper falls, unless the pedal holds it. */
+  function lift(note) {
+    if (!pressed.has(note) || !damped(note)) return;
+    if (pedal) held.add(note);
+    else quiet(note, note < 45 ? 0.10 : 0.06);
+  }
+  function setPedal(down) {
+    pedal = down;
+    if (!down) for (const note of [...held]) lift(note);
+  }
+  function liftAll() {
+    pedal = false;
+    for (const note of [...pressed.keys()]) quiet(note, 0.12);
+  }
+  let warmingKeys = false;
+  function warmPiano() {
+    if (!ctx || warmingKeys) return;
+    warmingKeys = true;
+    const order = ROOTS.filter((n) => !keys.has(n)).sort((a, b) => Math.abs(a - 62) - Math.abs(b - 62));
+    const next = () => {
+      if (!order.length) { warmingKeys = false; return; }
+      keyBuffer(order.shift());
+      setTimeout(next, 20);
     };
     next();
   }
@@ -512,6 +594,11 @@ export function createAudio(mix) {
     tuneStrings,
     dampStrings,
     shapeHarp,
+    strike,
+    lift,
+    liftAll,
+    setPedal,
+    warmPiano,
     bendStrings,
     purr: (seconds) => ctx && garden.purr(seconds),
     playStep,

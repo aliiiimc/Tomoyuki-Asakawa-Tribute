@@ -26,8 +26,8 @@ test('in the style, seven white keys are the seven strings and no key is wrong',
 
 test('the messages of an MPK mini mk3', () => {
   assert.deepEqual(read([0x90, 60, 100]), { type: 'note', note: 60, strength: force(100) });
-  assert.equal(read([0x90, 60, 0]), null, 'a note on without force is a finger leaving');
-  assert.equal(read([0x80, 60, 64]), null, 'strings go on ringing');
+  for (const up of [[0x90, 60, 0], [0x80, 60, 64]]) assert.deepEqual(read(up), { type: 'off', note: 60 });
+  assert.deepEqual([read([0xb0, 64, 127]).down, read([0xb0, 64, 0]).down], [true, false]);
   for (let p = 0; p < 16; p++) {
     const { type, n, up } = read([0x99, 36 + p, 90]);
     assert.deepEqual([type, n, up], ['chord', p % 8, p < 8 ? 0 : 1], 'bank B is an octave higher');
@@ -36,7 +36,7 @@ test('the messages of an MPK mini mk3', () => {
   KNOBS.forEach((name, k) => assert.deepEqual(read([0xb0, 70 + k, 127]), { type: 'knob', name, value: 1 }));
   assert.equal(read([0xe0, 0, 64]).value, 0);
   assert.equal(read([0xe0, 0, 0]).value, -1);
-  for (const other of [[0xf8], [0xfe], [0xb0, 1, 90], [0xb0, 64, 127], [0xd9, 50], [0xc0, 3]]) assert.equal(read(other), null);
+  for (const other of [[0xf8], [0xfe], [0xb0, 1, 90], [0xd9, 50], [0xc0, 3]]) assert.equal(read(other), null);
   assert.equal(tuningAt(0), TUNINGS[0]);
   assert.equal(tuningAt(1), TUNINGS.at(-1));
   assert.ok(force(1) > 0.1 && force(127) <= 1 && force(40) < force(90));

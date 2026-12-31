@@ -28,10 +28,10 @@ function texturesOnly(t) {
 test('the house is enterable, with solid furniture and railings', (t) => {
   texturesOnly(t);
   const house = createHouse(1);
-  for (const [x, z] of [[.75, -1.55], [2.58, -.54], [-1.55, 5], [-1.75, -2.55]]) {
+  for (const [x, z] of [[2.15, -2.35], [0, -2.6], [2.58, -.54], [-1.55, 5], [-1.75, -2.55]]) {
     assert.ok(house.resolveCollision(house.toWorld(x, 1.68, z), .32));
   }
-  for (let z = 6.1; z > -2.2; z -= .08) {
+  for (let z = 6.1; z > -1.5; z -= .08) {
     const p = house.toWorld(0, 1.68, z);
     assert.ok(!house.resolveCollision(p, .32), 'blocked doorway at z=' + z);
     assert.ok(Number.isFinite(house.getFloorHeight(p.x, p.z)));

@@ -11,7 +11,7 @@ const CHARTS = {
   lagoon: { scale: 0.42, x: 128, z: 82, step: 1.5, bar: 20 },
 };
 const label = {
-  beach: 'Pier', path: 'Michi', hill: 'Bench', garden: 'Swing', room: 'House', white: 'White shore', deep: 'Deep',
+  beach: 'Pier', path: 'Michi', hill: 'Bench', garden: 'Swing', room: 'House', piano: '', white: 'White shore', deep: 'Deep',
   veranda: 'Veranda', maples: 'Falls', stall: 'Flowers', harp: 'Harp', cherry: 'Cherry', bridge: 'Bridge',
 };
 const SHORE = [176, 181, 149], WATER = [24, 52, 64], LAND = [53, 76, 66];
@@ -55,6 +55,7 @@ export function createWayfinder(player, house, foliage) {
     ['hill', foliage.benchPos],
     ['garden', foliage.swingPos],
     ['room', house.chairWorld],
+    ['piano', house.place.at],
     ['veranda', VERANDA],
     ['stall', STALL],
     ['harp', STAGE],

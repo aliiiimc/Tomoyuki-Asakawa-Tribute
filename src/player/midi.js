@@ -29,9 +29,11 @@ export const force = (velocity) => 0.14 + 0.82 * (velocity / 127) ** 0.8;
 /** What a message asks for, or null. */
 export function read([status, a = 0, b = 0], pads = PADS) {
   const kind = status & 0xf0, channel = status & 0x0f;
-  if (kind === 0x90 && b > 0) {
+  if (kind === 0x80 || (kind === 0x90 && !b)) return { type: 'off', note: a };
+  if (kind === 0xb0 && a === 64) return { type: 'pedal', down: b >= 64 };
+  if (kind === 0x90) {
     const n = a - pads.note;
-    if (channel === pads.channel && n >= 0 && n < CHORDS * 2) return { type: 'chord', n: n % CHORDS, up: Math.floor(n / CHORDS), strength: force(b) };
+    if (channel === pads.channel && n >= 0 && n < CHORDS * 2) return { type: 'chord', n: n % CHORDS, up: Math.floor(n / CHORDS), note: a, strength: force(b) };
     return { type: 'note', note: a, strength: force(b) };
   }
   if (kind === 0xe0) return { type: 'bend', value: ((b << 7 | a) - 8192) / 8192 };

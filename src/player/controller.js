@@ -48,6 +48,9 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     },
   });
 
+  // Whatever can be sat at: in the garden, on the white shore, in the house.
+  const placeNear = () => garden.play.nearest(pos, yaw, swimming) || shore?.nearest(pos, swimming)
+    || (!swimming && house.isInside(pos) ? house.place : null);
   function nearestInteraction() {
     if (sitting) return 'stand';
     if (garden && (swimming || grounded)) {
@@ -58,7 +61,11 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     const washed = shore?.nearest(pos, swimming);
     if (washed) return washed.kind;
     if (pos.distanceTo(foliage.swingPos) < 4.5) return 'swing';
-    if (house.isInside(pos) && pos.distanceTo(house.chairWorld) < 3.1) return 'chair';
+    if (house.isInside(pos)) {
+      const chair = Math.hypot(pos.x - house.chairWorld.x, pos.z - house.chairWorld.z), piano = Math.hypot(pos.x - house.place.at.x, pos.z - house.place.at.z);
+      if (piano < house.place.reach && piano < chair + 0.4) return 'piano';
+      if (chair < 2.4) return 'chair';
+    }
     if (foliage.benchPos && pos.distanceTo(foliage.benchPos) < 3.2) return 'bench';
     return null;
   }
@@ -76,7 +83,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     if (kind === 'swing') {
       foliage.pushSwing(0.95);
     } else if (kind !== 'chair' && kind !== 'bench') {
-      const place = garden.play.nearest(pos, yaw, swimming) || shore?.nearest(pos, swimming);
+      const place = placeNear();
       if (place?.id !== undefined) return onInteract?.(kind, place);
       if (place?.seat) {
         sitting = kind;

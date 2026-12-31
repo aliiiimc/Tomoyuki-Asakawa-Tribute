@@ -37,6 +37,8 @@ import { createAudio } from './audio/audio.js';
 import { CHANNELS, DEFAULT_MIX, loadMix, saveMix } from './audio/mix.js';
 import { createUI, loadLights } from './ui/ui.js';
 import { createHarpPanel } from './ui/harpPanel.js';
+import { createPianoPanel } from './ui/pianoPanel.js';
+import { PLACES, createPianist } from './player/pianist.js';
 import { choice, createMidi, tuningAt } from './player/midi.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -202,6 +204,9 @@ const player = createPlayerController({
       ui.toast('Resting by the window', 2200);
     } else if (kind === 'bench') {
       ui.toast('Overlooking the endless tide', 2200);
+    } else if (kind === 'piano') {
+      pianist.prepare();
+      midi.resume();
     } else gardenGesture(kind);
   },
   // A click draws a circle on the water, and never a note: neither here nor
@@ -238,25 +243,50 @@ const harpPanel = createHarpPanel({
   onLearn: () => midi.learn(),
   onStyle: (on) => (keysInStyle = on),
 });
-// A MIDI keyboard plays the harp, and only for someone seated at it.
+const pianoPanel = createPianoPanel({
+  onPress: (note, strength, by) => pianist.press(note, strength, by),
+  onRelease: (by) => pianist.release(by),
+  onShift: (by) => pianist.shift(by),
+  onPedal: (down) => pianist.pedal(down),
+  onStand: () => player.stand(),
+  onMidi: () => midi.connect(),
+});
+const seatedAt = (kind) => phase === 'journey' && !ui.panel && explore && player.sitting === kind;
+const pianist = createPianist({
+  audio,
+  piano: house.piano,
+  sounding: () => generatedSound,
+  reachable: () => seatedAt('piano'),
+  onPress: (note, down) => pianoPanel.press(note, down),
+  onChange: (state) => pianoPanel.set(state),
+});
+// A MIDI keyboard plays the instrument one is seated at, and no other.
 let keysInStyle = false, invited = false;
 const midi = createMidi({
-  onState: (state) => harpPanel.midi(state),
+  onState(state) {
+    harpPanel.midi.set(state);
+    pianoPanel.midi.set(state);
+  },
   onAction(a) {
-    if (!harpist.seated) {
-      if (a.type === 'note' && phase === 'journey' && !invited) ui.toast('Sit down at the harp of Dream to play it', 4200);
+    if (a.type === 'off') return pianist.release(`midi ${a.note}`);
+    const at = harpist.seated ? harpist : pianist.seated ? pianist : null;
+    if (!at) {
+      if (a.type === 'note' && phase === 'journey' && !invited) ui.toast('Sit down at the harp of Dream, or at the piano of the house, to play', 4600);
       invited ||= a.type === 'note';
       return;
     }
-    if (a.type === 'note') harpist.key(a.note, a.strength, keysInStyle);
+    const panel = at === harpist ? harpPanel : pianoPanel;
+    if (a.type === 'bend') audio.bendStrings(a.value * 200);
+    else if (a.type === 'pedal') at === pianist && pianist.pedal(a.down);
+    else if (a.type === 'note' || (a.type === 'chord' && at === pianist)) at === harpist ? harpist.key(a.note, a.strength, keysInStyle) : pianist.press(a.note, a.strength, `midi ${a.note}`);
     else if (a.type === 'chord') harpist.strum(a.n, a.strength, a.up);
-    else if (a.type === 'bend') audio.bendStrings(a.value * 200);
     else if (a.name === 'tuning') {
+      if (at !== harpist) return;
       if (tuningAt(a.value) !== harpist.tuning) harpist.choose(tuningAt(a.value).id);
-      harpPanel.say(harpist.tuning.name);
+      panel.midi.say(harpist.tuning.name);
     } else if (a.name === 'octave') {
-      harpist.place(choice(a.value, OCTAVES));
-      harpPanel.say(`Octave ${harpist.octave + 1}`);
+      at.place(choice(a.value, at === harpist ? OCTAVES : PLACES));
+      panel.midi.say(`Octave ${at.octave + 1}`);
     } else {
       const percent = Math.round(a.value * 100);
       if (a.name === 'volume') {
@@ -264,7 +294,7 @@ const midi = createMidi({
         audio.setLevel('harp', percent);
         saveMix(mix);
       } else audio.shapeHarp(a.name, a.value);
-      harpPanel.say(`${{ volume: 'Volume', brightness: 'Brightness', echo: 'Echo', answer: 'Resonance' }[a.name]} ${percent}`);
+      panel.midi.say(`${{ volume: 'Volume', brightness: 'Brightness', echo: 'Echo', answer: 'Resonance' }[a.name]} ${percent}`);
     }
   },
 });
@@ -274,9 +304,7 @@ const harpist = createHarpist({
   garden,
   audio,
   sounding: () => generatedSound,
-  reachable() {
-    return phase === 'journey' && !ui.panel && explore && player.sitting === 'harp';
-  },
+  reachable: () => seatedAt('harp'),
   onChange: (state) => harpPanel.set(state),
   onChord: (n) => harpPanel.chord(n),
   onNote(strength, string) {
@@ -852,7 +880,7 @@ for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel']) {
   addEventListener(type, () => { if (explore) seen.until = Math.max(seen.until, performance.now() + 700); }, { passive: true });
 }
 
-let paintedSky = 0;
+let paintedSky = 0, atPiano = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const rate = pace(now);
@@ -990,6 +1018,9 @@ function frame(now) {
   audio.setMoodScale(mood);
   harpist.tune(mood.sun < 0.5 ? 'minor' : 'major');
   harpPanel.show(explore && phase === 'journey' && player.sitting === 'harp');
+  pianoPanel.show(explore && phase === 'journey' && player.sitting === 'piano');
+  if (atPiano !== pianist.seated && !(atPiano = pianist.seated)) pianist.leave();
+  house.piano.update(dt);
   harpist.update(dt);
   // The same slow fronts that cross the grass, heard from where one stands.
   audio.setAir({
@@ -1124,7 +1155,7 @@ function frame(now) {
 setInterval(() => ui.refreshScore(), 1000);
 
 window.__tide = {
-  garden, shore, harpist, ui, audio, clock,
+  garden, shore, harpist, pianist, house, ui, audio, clock,
   get album() { return album; },
   get look() { return look; },
   playAlbum, SHOTS, U, mood, camera, lights, renderer, scene, player, post, governor, clouds, shadows, mirror,
