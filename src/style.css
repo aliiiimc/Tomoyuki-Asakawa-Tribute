@@ -986,3 +986,64 @@ body.no-ui #invite { display: none !important; }
 }
 #interact-prompt.settled:hover, #interact-prompt.settled:focus-visible { animation: none; }
 @keyframes settle { 0%, 40% { opacity: 1; } 100% { opacity: 0.34; } }
+
+/* Seated at the harp: the strings above, their keys below. */
+#harp-panel { display: none; }
+body.at-harp:not(.panel-open):not(.no-ui) #harp-panel {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 10px 16px 8px;
+  color: #efece2;
+  background: rgba(5, 16, 22, .58);
+  border: 1px solid rgba(219, 236, 222, .18);
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+body.at-harp:not(.panel-open) #hud, body.at-harp #interact-prompt, body.at-harp #walk-controls, body.at-harp #crosshair { display: none !important; }
+#harp-panel button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+#harp-panel button:focus-visible { outline: 2px solid #87d9d1; outline-offset: 2px; }
+.harp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; font-size: 1.02rem; }
+.harp-tunings { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.harp-tunings button { padding: 6px 11px; border-radius: 999px; opacity: .74; white-space: nowrap; }
+.harp-tunings button:hover { opacity: 1; }
+#harp-panel .harp-tunings button[aria-pressed="true"] { opacity: 1; color: #10202a; background: #ece6d6; }
+.harp-octave { display: flex; align-items: center; gap: 4px; }
+#harp-panel .harp-octave button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(219,236,222,.25); }
+.harp-octave button:disabled { opacity: .3; cursor: default; }
+.harp-octave b { font-weight: 500; font-variant-numeric: lining-nums; }
+#harp-panel .harp-stand { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(219,236,222,.28); }
+#harp-panel kbd { font: 500 12px/1.1 system-ui, sans-serif; border: 1px solid rgba(233,230,220,.35); border-radius: 5px; padding: 3px 6px; margin: 0 3px 0 0; }
+.harp-keys { display: grid; gap: 4px; }
+.harp-row { display: flex; gap: 4px; }
+.harp-row.r1 { padding-left: 16px; }
+.harp-row.r2 { padding-left: 26px; }
+.harp-row.r3 { padding-left: 44px; }
+#harp-panel .harp-row button {
+  width: 34px;
+  height: 27px;
+  font: 500 13px/1 system-ui, sans-serif;
+  color: #e9e6dc;
+  background: rgba(236, 230, 214, .10);
+  border-bottom: 2px solid rgba(236, 230, 214, .30);
+  border-radius: 6px;
+  transition: background .25s, transform .12s;
+}
+#harp-panel .harp-row button.c { border-bottom-color: #f0644f; }
+#harp-panel .harp-row button.f { border-bottom-color: #6f9cf0; }
+#harp-panel .harp-row button.lit { background: #f2d9a4; color: #10202a; transform: translateY(1px); transition: none; }
+#harp-panel .harp-row button:disabled { opacity: .25; }
+.harp-help { margin: 0; font-size: .92rem; opacity: .82; text-align: center; }
+.harp-help kbd:not(:first-child) { margin-left: 10px !important; }
+@media (pointer: coarse), (max-height: 620px), (max-width: 620px) {
+  .harp-keys, .harp-help, .harp-stand kbd { display: none; }
+  .harp-tunings button { padding: 9px 11px; }
+}

@@ -35,7 +35,6 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
       pitch = clamp(pitch - dy, -1.42, 1.42);
     },
     jump() {
-      if (sitting === 'harp') return onInteract?.('glissando');
       if (sitting) return stand();
       if (grounded && !swimming) {
         vel.y = 6.8;
@@ -89,6 +88,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
         ({ yaw, pitch } = seat.enter());
         seatTurn = seat.turn?.() ?? 0;
         seat.eye(pos);
+        input.clear();
         if (seat.still && input.locked()) document.exitPointerLock?.();
       }
     } else {
@@ -344,7 +344,7 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
     if (!enabled) return;
     if (!Number.isFinite(pos.x + pos.y + pos.z + yaw + pitch)) teleportTo(home());
     const commands = input.read(dt);
-    if (sitting && (commands.forward || commands.side)) stand();
+    if (sitting && !seat?.still && (commands.forward || commands.side)) stand();
     if (seat) seat.eye(pos);
     previous.copy(pos);
     if (!sitting && !paused) {
@@ -373,5 +373,6 @@ export function createPlayerController({ canvas, camera, house, foliage, garden,
         pos.z <= BOUNDS.north + 1 || pos.z >= BOUNDS.south - 1;
     },
     setEnabled, teleportTo, pause, update,
+    stand() { if (sitting) stand(); },
   };
 }

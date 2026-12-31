@@ -35,6 +35,7 @@ import { createPost } from './post/post.js';
 import { createAudio } from './audio/audio.js';
 import { CHANNELS, DEFAULT_MIX, loadMix, saveMix } from './audio/mix.js';
 import { createUI, loadLights } from './ui/ui.js';
+import { createHarpPanel } from './ui/harpPanel.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const params = new URLSearchParams(location.search);
@@ -225,6 +226,12 @@ const WALNUT_WORDS = [
 ];
 const regionOf = (p) => (nearGarden(p.x, p.z) ? 'garden' : 'coast');
 const nearby = new THREE.Vector3();
+const harpPanel = createHarpPanel({
+  onTune: (id) => harpist.choose(id),
+  onShift: (by) => harpist.shift(by),
+  onStand: () => player.stand(),
+  onKey: (i) => i >= 0 && harpist.touch(i, 0.7),
+});
 const harpist = createHarpist({
   canvas,
   camera,
@@ -236,7 +243,9 @@ const harpist = createHarpist({
     if (explore) return player.sitting === 'harp' ? 'seated' : false;
     return camera.position.distanceTo(garden.harp.group.position) < 16 ? 'cinema' : false;
   },
-  onNote(strength) {
+  onChange: (state) => harpPanel.set(state),
+  onNote(strength, string) {
+    harpPanel.light(string);
     if (strength < 0.4 || Math.random() > 0.4) return;
     const a = Math.random() * 7, r = 5 + Math.random() * 4;
     addRipple(garden.harp.group.position.x + Math.cos(a) * r, garden.harp.group.position.z + Math.sin(a) * r, 0.4 + strength * 0.6);
@@ -247,9 +256,8 @@ function gardenGesture(kind) {
   const pos = player.position;
   if (kind === 'harp') {
     harpist.prepare();
-    ui.toast(matchMedia('(any-pointer: coarse)').matches ? 'Slide a finger across the strings' : 'Sweep the mouse across the strings · Space for a glissando', 4600);
-  } else if (kind === 'glissando') harpist.glissando();
-  else if (kind === 'hammock') {
+    ui.toast(matchMedia('(pointer: coarse)').matches ? 'Slide your fingers across the strings' : 'Play it with the keyboard, or sweep the strings with the mouse', 4600);
+  } else if (kind === 'hammock') {
     if (generatedSound) audio.chime(0.6);
     ui.toast('Nothing to do until evening', 2800);
   } else if (kind === 'cat') {
@@ -591,7 +599,7 @@ document.getElementById('btn-end-explore')?.addEventListener('click', () => {
 addEventListener('keydown', (e) => {
   if (phase === 'intro' || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') return ui.closePanel();
+  if (k === 'escape') return ui.panel ? ui.closePanel() : player.stand();
   if (e.target.closest?.('textarea,input,select,[contenteditable]')) return;
   if (e.code === 'Space' && e.target.closest?.('button,a')) return;
   // Tab outside pointer lock must reach native buttons and the timeline.
@@ -924,7 +932,8 @@ function frame(now) {
   U.uDepth.value = Math.max(0, depth);
   audio.setUnderwater(under);
   audio.setMoodScale(mood);
-  harpist.tune(mood.sun < 0.5 ? 'night' : album.region === 'garden' && trackAt(t).n > 1 ? 'open' : 'day');
+  harpist.tune(mood.sun < 0.5 ? 'minor' : 'major');
+  harpPanel.show(explore && phase === 'journey' && player.sitting === 'harp');
   harpist.update(dt);
   // The same slow fronts that cross the grass, heard from where one stands.
   audio.setAir({

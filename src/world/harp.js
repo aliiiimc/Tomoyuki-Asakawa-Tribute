@@ -4,11 +4,12 @@ import { COMMON_UNIFORMS, FOG, NOISE, SKY } from '../gl/chunks.js';
 import { modeller, BARK, CLOTH, GLAZE, LACQUER, METAL, PAINT, TIMBER } from './kit.js';
 import { craftMaterial } from './craft.js';
 import { STAGE } from './lagoon.js';
+import { STRINGS } from '../audio/harpVoice.js';
 
-// A concert harp on the moon deck, seen in profile through the ring. Forty
-// strings, each of them real: it can be swept with a finger or a mouse.
-export const STRINGS = 40;
-const SCALE = 1.1, V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+// A concert grand on the moon deck, seen in profile through the ring. All its
+// forty-seven strings are there, each of them real: a finger, a mouse or a key
+// can sound it.
+const SCALE = 1.36, V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const BASE = V(-0.24, 0.25), SHOULDER = V(0.40, 1.30);
 const NECK = new THREE.CatmullRomCurve3([V(0.47, 1.40), V(0.39, 1.485), V(0.24, 1.47), V(0.06, 1.445), V(-0.10, 1.50), V(-0.24, 1.655), V(-0.35, 1.765), V(-0.42, 1.80)]);
 
@@ -50,7 +51,7 @@ function body() {
     m.turn([[0.034, 1.565], [0.048, 1.585], [0.036, 1.61], [0.045, 1.66], [0.060, 1.73], [0.066, 1.79], [0.058, 1.815], [0.066, 1.84], [0.050, 1.87], [0.028, 1.90], [0.030, 1.925], [0.014, 1.965], [0, 1.985]], 0, 0, 0, 24);
     for (const [y, n, s] of [[1.66, 8, 1], [1.735, 8, 1.15], [0.285, 7, 1.1]]) for (let i = 0; i < n; i++) m.at(0, y, 0, () => m.sheet(2, 4, (u, v) => { const a = 2 * u - 1; return [a * 0.017 * s * Math.sin(v * 2.6 + 0.35), v * 0.075 * s, 0.040 + 0.030 * v * v * s - 0.004 * a * a]; }), { ry: i * 2 * Math.PI / n + y });
   });
-  // The neck: a swept board, brass plates and forty tuning pins.
+  // The neck: a swept board, brass plates and a tuning pin for every string.
   const N = 34, ring = (t) => { const p = NECK.getPoint(t), d = NECK.getTangent(t), n = V(-d.y, d.x), h = 0.052 + 0.020 * Math.sin(t * 3) + 0.018 * t; return [p, n, h]; };
   m.ink(WOOD, LACQUER).sheet(12, N, (u, v) => { const [p, n, h] = ring(v), a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = Math.pow(c ** 6 + s ** 6, -1 / 6); return [p.x + n.x * c * q * h, p.y + n.y * c * q * h, s * q * 0.026]; });
   for (const z of [-1, 1]) m.ink([0.80, 0.55, 0.22], METAL).sheet(2, N, (u, v) => { const [p, n, h] = ring(0.04 + 0.90 * v), k = -0.72 + u * 1.0; return [p.x + n.x * k * h, p.y + n.y * k * h, z * 0.0275]; });
@@ -75,7 +76,7 @@ void main(){
   vec3 a = (modelMatrix * vec4(aFoot, 1.0)).xyz, b = (modelMatrix * vec4(aHead, 1.0)).xyz, p = mix(a, b, s);
   // The eye never sees the string itself while it sounds, only where it has been.
   float swing = ring * (0.006 + 0.013 * low) * (sin(3.14159 * s) + 0.35 * sin(9.42478 * s) * exp(-age * 3.0));
-  float dist = distance(p, cameraPosition), fine = max(0.0011 + 0.0011 * low, dist * 0.00052);
+  float dist = distance(p, cameraPosition), fine = max(0.0011 + 0.0011 * low, dist * 0.00092);
   vec3 side = normalize(cross(b - a, cameraPosition - p));
   float w = fine + abs(swing);
   p += side * position.x * w;
@@ -100,7 +101,7 @@ void main(){
   float seen = mix(turnback, 1.0, smoothstep(0.5, 1.0, vLine.z)) * mix(0.30, 1.0, vLine.z);
   vec3 light = uSkyTop * 0.4 + uSkyMid * 0.35 + uSkyHorizon * 0.35 + (uMoonColor * 0.5 + uGlow * 0.4) * uSunPower * (0.4 + 0.6 * uMoonVisible);
   vec3 col = vHue * light * 1.15 + mix(vec3(0.35, 0.85, 1.0), vec3(1.0, 0.82, 0.5), uSun) * vGlow * 1.7;
-  gl_FragColor = vec4(applyFog(col, vWorld), edge * clamp(seen + vGlow * 0.35, 0.0, 1.0));
+  gl_FragColor = vec4(applyFog(col, vWorld), edge * clamp(0.80 * seen + vGlow * 0.35, 0.0, 1.0));
 }
 `;
 
@@ -119,7 +120,7 @@ export function createHarp() {
   inst('aFoot', 3, (l) => l.foot.toArray());
   inst('aHead', 3, (l) => l.head.toArray());
   // As on every harp, C is red and F is blue, so that a hand can find its way.
-  inst('aHue', 3, (_, i) => (i % 7 === 0 ? [0.95, 0.16, 0.12] : i % 7 === 3 ? [0.14, 0.20, 0.55] : [0.98, 0.93, 0.82]));
+  inst('aHue', 3, (_, i) => (i % 7 === 0 ? [0.95, 0.16, 0.12] : i % 7 === 3 ? [0.14, 0.20, 0.55] : i < 12 ? [0.86, 0.72, 0.52] : [0.98, 0.93, 0.82])); // the low ones are wound with wire
   inst('aIndex', 1, (_, i) => [i]);
   g.instanceCount = STRINGS;
   const uPluck = { value: lines.map(() => new THREE.Vector2(-100, 0)) };

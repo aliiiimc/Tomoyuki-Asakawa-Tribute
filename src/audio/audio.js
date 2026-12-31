@@ -1,7 +1,7 @@
 // Generated soundscape:
 // - Swelling ocean waves (filtered brown noise)
 // - Wind in gusts and steady rain, following the mood on screen
-// - Plucked harp string (Karplus-Strong) with harmonically evolving Japanese scales
+// - A concert harp, string by string (harpVoice.js), with harmonically evolving Japanese scales
 //   (yo for spring/hope, hirajoshi for memory/autumn/abyss, crystalline winter)
 // - Smooth underwater low-pass absorption & surface plunge
 // - The white shore: small waves that arrive one by one, a little wind, nothing else
@@ -9,6 +9,7 @@
 
 import { gainOf } from './mix.js';
 import { createGardenSound } from './gardenSound.js';
+import { STRINGS, natural, renderAir, renderString, renderSympathy } from './harpVoice.js';
 
 const SCALES = {
   yo: [0, 2, 5, 7, 9],         // bright open Japanese pentatonic (Spring / Hope / Winter)
@@ -16,10 +17,11 @@ const SCALES = {
   insen: [0, 1, 5, 7, 10],     // nocturnal contemplative (Deep / Rain)
 };
 const BASE_HZ = 146.83; // D3
+const HARP = 0.21;
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, sympathy, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
@@ -67,14 +69,27 @@ export function createAudio(mix) {
     reverb.connect(wet).connect(worldBus);
 
     harpBus = ctx.createGain();
-    harpBus.gain.value = 0.32;
+    harpBus.gain.value = HARP;
     for (const id of ['harp', 'sea', 'wind', 'rain', 'garden', 'steps']) {
       faders[id] = ctx.createGain();
       faders[id].gain.value = gainOf(mix[id]);
       faders[id].connect(worldBus);
     }
+    // The harp has its own room: the string itself, the others that answer it,
+    // and the air over the water.
     harpBus.connect(faders.harp);
-    faders.harp.connect(reverb);
+    sympathy = ctx.createConvolver();
+    sympathy.normalize = false;
+    const answer = ctx.createGain(), air = ctx.createConvolver(), far = ctx.createGain();
+    answer.gain.value = 0.055;
+    harpBus.connect(sympathy).connect(answer).connect(faders.harp);
+    air.normalize = false;
+    const space = renderAir(ctx.sampleRate), airIr = ctx.createBuffer(2, space[0].length, ctx.sampleRate);
+    space.forEach((ch, n) => airIr.copyToChannel(ch, n));
+    air.buffer = airIr;
+    far.gain.value = 0.30;
+    harpBus.connect(air).connect(far).connect(faders.harp);
+    answer.connect(air);
     faders.sea.connect(reverb);
 
     stepBus = ctx.createGain();
@@ -250,7 +265,7 @@ export function createAudio(mix) {
     calm = k;
     const now = ctx.currentTime;
     shoreGain.gain.setTargetAtTime(0.62 * k, now, 0.4);
-    harpBus.gain.setTargetAtTime(0.32 * (1 - k) ** 2, now, 0.4);
+    harpBus.gain.setTargetAtTime(HARP * (1 - k) ** 2, now, 0.4);
     stepBus.gain.setTargetAtTime(0.16 * (1 - k), now, 0.4);
     if (k > 0.03 && !lapping) lap();
   }
@@ -264,110 +279,89 @@ export function createAudio(mix) {
     else seaGain.gain.setTargetAtTime(0, ctx.currentTime, 1.2);
   }
 
-  // Karplus-Strong plucked harp buffer cache
-  const cache = new Map();
-  function pluckBuffer(freq) {
-    const key = Math.round(freq * 10);
-    if (cache.has(key)) return cache.get(key);
-    const sr = ctx.sampleRate;
-    const len = Math.floor(sr * 3.2);
-    const buf = ctx.createBuffer(1, len, sr);
-    const d = buf.getChannelData(0);
-    const N = Math.max(2, Math.round(sr / freq));
-    const ring = new Float32Array(N);
-    for (let i = 0; i < N; i++) ring[i] = (Math.random() * 2 - 1) * (0.5 + 0.5 * Math.sin((i / N) * Math.PI));
-    let idx = 0;
-    const damp = 0.4985 + Math.min(0.0013, freq / 400000);
-    for (let i = 0; i < len; i++) {
-      const next = (idx + 1) % N;
-      const v = ring[idx];
-      ring[idx] = (v + ring[next]) * damp;
-      d[i] = v * Math.min(1, i / 40);
-      idx = next;
-    }
-    // The ring can only hold a whole number of samples: say how far off it is.
-    buf.tune = freq * (N + 0.5) / sr;
-    cache.set(key, buf);
+  // The strings of the harp, worked out once each (harpVoice.js) and kept.
+  const strings = new Map(), sounding = new Map();
+  function stringBuffer(i) {
+    if (strings.has(i)) return strings.get(i);
+    const [left, right] = renderString(i, ctx.sampleRate), buf = ctx.createBuffer(2, left.length, ctx.sampleRate);
+    buf.copyToChannel(left, 0);
+    buf.copyToChannel(right, 1);
+    strings.set(i, buf);
     return buf;
   }
-
-  // A gut string drawn aside and let go: a triangle rather than a burst of
-  // noise, so the note opens round and closes slowly.
-  // One string is worked out for every whole tone; its neighbour is the same
-  // one, a little tighter.
-  const strings = new Map();
-  const whole = (freq) => Math.round(6 * Math.log2(freq / BASE_HZ));
-  function stringBuffer(key) {
-    if (strings.has(key)) return strings.get(key);
-    const freq = BASE_HZ * 2 ** (key / 6);
-    const sr = ctx.sampleRate, N = Math.max(4, Math.round(sr / freq - 0.5));
-    const len = Math.floor(sr * Math.min(6, 2.2 + 480 / freq)), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-    const ring = new Float32Array(N), at = Math.max(1, Math.round(N * 0.38));
-    let mean = 0;
-    for (let i = 0; i < N; i++) mean += ring[i] = (i < at ? i / at : (N - i) / (N - at)) + 0.10 * (Math.random() - 0.5);
-    for (let i = 0; i < N; i++) ring[i] = (ring[i] - mean / N) * 1.5;
-    // Low strings are damped by the wood, high ones by the air.
-    const keep = Math.pow(0.001, 1 / (freq * Math.min(5.2, 1.4 + 420 / freq)));
-    let idx = 0;
-    for (let i = 0; i < len; i++) {
-      const next = (idx + 1) % N, v = ring[idx];
-      ring[idx] = (0.5 * v + 0.5 * ring[next]) * keep;
-      d[i] = v * Math.min(1, i / 60) * Math.min(1, (len - i) / 4000);
-      idx = next;
-    }
-    buf.tune = (N + 0.5) / sr;
-    strings.set(key, buf);
-    return buf;
-  }
-  /** One note of the concert harp. `when` is a delay in seconds. */
-  function string(freq, velocity = 0.6, pan = 0, when = 0) {
+  /** One string under a finger. `freq` is what its pedal makes of it. */
+  function string(i, freq = natural(i), velocity = 0.6, pan = 0, level = 1) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime, v = Math.max(0.05, Math.min(1, velocity));
+    damp(i, 0.035); // a finger that comes back stills the string first
     const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
-    src.buffer = stringBuffer(whole(freq));
-    src.playbackRate.value = freq * src.buffer.tune;
+    src.buffer = stringBuffer(i);
+    src.playbackRate.value = freq / natural(i);
+    // Played gently a string is not only quieter: it is rounder.
     soft.type = 'lowpass';
-    soft.frequency.value = Math.min(12000, freq * (2.5 + 9 * velocity));
-    g.gain.value = velocity * 1.15;
+    soft.Q.value = 0.3;
+    soft.frequency.value = Math.min(18000, freq * (2.2 + 15 * v * v) + 500 + 3200 * v);
+    g.gain.value = 1.05 * v ** 1.35 * level;
     src.connect(soft).connect(g);
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
       p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
       g.connect(p).connect(harpBus);
     } else g.connect(harpBus);
-    src.start(ctx.currentTime + when);
+    src.start(now);
+    const voice = { src, g };
+    sounding.set(i, voice);
+    src.onended = () => { if (sounding.get(i) === voice) sounding.delete(i); };
+  }
+  function damp(i, seconds) {
+    const voice = sounding.get(i);
+    if (!voice) return;
+    const now = ctx.currentTime;
+    voice.g.gain.cancelScheduledValues(now);
+    voice.g.gain.setTargetAtTime(0, now, seconds / 3);
+    voice.src.stop(now + seconds * 2.5);
+    sounding.delete(i);
+  }
+  /** Both hands laid flat on the strings. */
+  function dampStrings() {
+    for (const i of [...sounding.keys()]) damp(i, 0.24);
+  }
+  /** The other strings only answer what they are in tune with. */
+  let tunedTo = null;
+  function tuneStrings(tuning) {
+    if (!ctx || tunedTo === tuning) return;
+    tunedTo = tuning;
+    const [left, right] = renderSympathy(tuning, ctx.sampleRate), ir = ctx.createBuffer(2, left.length, ctx.sampleRate);
+    ir.copyToChannel(left, 0);
+    ir.copyToChannel(right, 1);
+    sympathy.buffer = ir;
   }
 
-  /** Works out the strings before they are touched, one at a time. */
-  function warmStrings(freqs) {
-    if (!ctx) return;
-    const missing = [...new Set(freqs.map(whole))].filter((k) => !strings.has(k));
+  /** Works out the strings before they are touched, one at a time, from the middle outwards. */
+  let warming = false;
+  function warmStrings() {
+    if (!ctx || warming) return;
+    warming = true;
+    const order = Array.from({ length: STRINGS }, (_, i) => i).sort((a, b) => Math.abs(a - 24) - Math.abs(b - 24)).filter((i) => !strings.has(i));
     const next = () => {
-      if (!missing.length) return;
-      stringBuffer(missing.shift());
-      setTimeout(next, 24);
+      if (!order.length) { warming = false; return; }
+      stringBuffer(order.shift());
+      setTimeout(next, 16);
     };
     next();
   }
 
+  /** A note of the generated harp, by height from 0 to 1 in the scale of the hour. */
   function pluck(height = 0.5, velocity = 0.7) {
     ensure();
-    if (ctx.state === 'suspended') ctx.resume();
-    const scale = SCALES[scaleName] || SCALES.yo;
-    const steps = scale.length * 3;
+    const scale = SCALES[scaleName] || SCALES.yo, steps = scale.length * 3;
     const s = Math.max(0, Math.min(steps - 1, Math.floor(height * steps)));
-    const freq = BASE_HZ * Math.pow(2, (Math.floor(s / scale.length) * 12 + scale[s % scale.length]) / 12);
-    const src = ctx.createBufferSource();
-    src.buffer = pluckBuffer(freq);
-    src.playbackRate.value = src.buffer.tune;
-    const g = ctx.createGain();
-    g.gain.value = velocity;
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (pan) {
-      pan.pan.value = (Math.random() - 0.5) * 0.6;
-      src.connect(g).connect(pan).connect(harpBus);
-    } else src.connect(g).connect(harpBus);
-    src.start();
+    const freq = BASE_HZ * 2 ** ((Math.floor(s / scale.length) * 12 + scale[s % scale.length]) / 12);
+    let i = 0;
+    while (i < STRINGS - 1 && natural(i) < freq * 0.985) i++;
+    // On the coast it is heard from a distance.
+    string(i, freq, velocity, (Math.random() - 0.5) * 0.6, 0.5);
   }
 
   function playStep(surface = 'sand', strength = 0.6) {
@@ -486,6 +480,8 @@ export function createAudio(mix) {
     pluck,
     string,
     warmStrings,
+    tuneStrings,
+    dampStrings,
     chime: (k) => ctx && garden.chime(k),
     purr: (seconds) => ctx && garden.purr(seconds),
     playStep,

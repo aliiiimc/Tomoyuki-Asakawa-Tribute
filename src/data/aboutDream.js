@@ -33,7 +33,7 @@ export const ABOUT_DREAM = [
   <li><strong>East, spring</strong> · the weeping cherry and the carp streamers, for <em>Spring Breeze</em></li>
   <li><strong>And in the middle, night</strong> · a harp on a deck, for <em>Midnight on the Water</em></li>
 </ul>
-<p>The harp can be played. Sit down at it, then sweep the strings.</p>`,
+<p>The harp can be played: all forty-seven strings of a concert grand. Sit down at it, then use the keyboard, or sweep the strings with the mouse or your fingers. It never plays by itself.</p>`,
   },
   {
     id: 'listeners',

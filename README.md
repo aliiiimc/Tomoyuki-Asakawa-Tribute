@@ -90,9 +90,14 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   note de harpe (sur la côte ; dans *Dream*, un clic reste muet) ; appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
   de la chaise de la chambre pour contempler la mer par la fenêtre.
 - **Au jardin d'eau** (`E` près de chaque chose) : s'allonger dans le **hamac** jusqu'à
-  s'endormir et se réveiller à une autre saison, **jouer de la harpe** (survoler les cordes ;
-  `Espace` pour un glissando, chaque note éclaire la lagune ; elle ne joue jamais seule et ne sonne que sous la main), dériver en **barque**, prendre
+  s'endormir et se réveiller à une autre saison, **jouer de la harpe** (voir plus bas), dériver en **barque**, prendre
   un **bouquet** et l'offrir à l'eau, mettre une **lanterne** à flot, caresser le **chat**.
+- **La harpe** : une harpe de concert, 47 cordes sur six octaves et demie. Quatre rangées du
+  clavier donnent une corde par touche, chaque rangée une octave au-dessus de l'autre ; la
+  souris ou les doigts balaient les cordes. Six accords au choix (les pédales de la vraie
+  harpe). `Échap` pour se lever. Elle ne joue jamais seule et ne sonne que sous la main.
+  Le son est calculé corde par corde, partiel par partiel, sans aucun échantillon : point
+  d'attaque du doigt, caisse, double extinction, et les autres cordes qui répondent.
 - **Morceau 5, *Tayutai*** : une lumière s'approche. Maintenir le clic pour la garder…
   jusqu'à ce qu'il faille la laisser partir.
 - **Sound** (icône haut-parleur) : un curseur pour la harpe, la mer, le vent, la pluie, le
@@ -118,7 +123,10 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 | Espace / C (ou Ctrl) | sauter / monter et plonger sous l'eau (Explore) · lecture/pause (Cinema) |
 | Shift | marcher plus vite |
 | E | interagir (balançoire, siège, belvédère ; hamac, harpe, barque, fleurs, lanterne, chat) |
-| Espace, assis à la harpe | glissando |
+| À la harpe : les 4 rangées de lettres et de chiffres | une corde par touche ; Maj pour jouer plus fort |
+| À la harpe : Espace · Retour arrière | glissando · étouffer les cordes |
+| À la harpe : ← → · ↑ ↓ | changer d'accord · changer d'octave |
+| Échap | se lever (harpe, hamac, barque, siège) |
 | Début (Home) | revenir à un point de départ sûr |
 | R | lancer un cercle de harpe sur l'eau |
 | P · M · N | Places · Moods · Albums |
@@ -166,6 +174,8 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/scene/*` | mer, écume et profondeur, ciel, météo, lumières, vie marine, mouettes et pétales, photographies et rayons |
 | `src/post/post.js` | rendu impressionniste doux, bloom, grain, larmes, flou |
 | `src/audio/mix.js` | les curseurs du panneau Sound et leurs valeurs par défaut |
+| `src/audio/harpVoice.js` | le son de la harpe, corde par corde, et ses accords |
+| `src/player/harpist.js`, `src/ui/harpPanel.js` | les mains sur la harpe, le clavier et son panneau |
 | `src/audio/audio.js` | mer, vent, pluie, harpe générée multi-gammes, filtre sous-marin et bruits de pas |
 
 ## Crédits

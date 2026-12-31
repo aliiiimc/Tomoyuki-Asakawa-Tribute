@@ -86,7 +86,7 @@ export function gardenPlay({ boat, hammock, harp, life }) {
     { kind: 'cat', at: catAt, reach: 1.7 },
     {
       kind: 'harp', at: V(STAGE.x + 0.4, STAGE.y, STAGE.z + 0.8), reach: 2.5,
-      seat: { still: true, enter: () => ({ yaw: 0, pitch: -0.055 }), eye: (out) => out.set(STAGE.x + 0.06, STAGE.y + 1.34, STAGE.z + 2.42) },
+      seat: { still: true, enter: () => ({ yaw: 0, pitch: -0.235 }), eye: (out) => out.set(STAGE.x + 0.06, STAGE.y + 1.62, STAGE.z + 3.18) },
     },
     {
       kind: 'boat', at: berth, reach: 2.4, afloat: true,
