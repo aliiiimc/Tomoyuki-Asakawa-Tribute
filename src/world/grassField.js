@@ -113,42 +113,69 @@ export function createGrassField({ lowPower = false } = {}) {
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
   // [side of the tile in metres, tufts, blades, height]
   const shells = lowPower ? [[30, 7000, 4, 0.40]] : [[24, 17000, 6, 0.40], [74, 34000, 5, 0.46]];
-  const meshes = shells.map(([box, count, blades, tall]) => {
+  // Each shell is cut into cells, so that what lies behind the eye is never sent.
+  const meshes = shells.flatMap(([box, count, blades, tall], shell) => {
+    const cells = box > 40 ? 8 : 4;
     const [pos, index] = tuft(blades);
     // Far tufts are broader, so they stay thicker than a pixel.
     if (box > 40) for (let i = 0; i < pos.length; i++) if (i % 3 !== 1) pos[i] *= 1.9;
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(index);
-    const side = Math.ceil(Math.sqrt(count)), seeds = new Float32Array(count * 4);
+    const position = new THREE.Float32BufferAttribute(pos, 3), order = new THREE.Uint16BufferAttribute(index, 1);
+    const side = Math.ceil(Math.sqrt(count)), seeds = Array.from({ length: cells * cells }, () => []);
     for (let i = 0; i < count; i++) {
       // Jittered lattice in shuffled order: dropping instances thins evenly.
       const k = (i * 7919) % (side * side), x = k % side, z = Math.floor(k / side);
-      seeds.set([(x + random()) / side, (z + random()) / side, random(), random()], i * 4);
+      const u = (x + random()) / side, v = (z + random()) / side;
+      seeds[Math.min(cells - 1, Math.floor(u * cells)) + cells * Math.min(cells - 1, Math.floor(v * cells))].push(u, v, random(), random());
     }
-    g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
-    g.instanceCount = count;
-    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    const material = new THREE.ShaderMaterial({
       uniforms: { ...U, uBathymetry: { value: bed }, uBiomeMap: { value: biome }, uBox: { value: box }, uTall: { value: tall } },
       vertexShader: vert,
       fragmentShader: frag,
       side: THREE.DoubleSide,
-    }));
-    mesh.frustumCulled = false;
-    mesh.userData.count = count;
-    group.add(mesh);
-    return mesh;
+    });
+    return seeds.map((list, i) => {
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', position);
+      g.setIndex(order);
+      g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(list), 4));
+      g.instanceCount = list.length / 4;
+      const mesh = new THREE.Mesh(g, material);
+      mesh.frustumCulled = false; // done here, for cells that wrap around the eye
+      mesh.userData = { count: list.length / 4, shell, box, size: box / cells, u: (i % cells + 0.5) / cells, v: (Math.floor(i / cells) + 0.5) / cells };
+      group.add(mesh);
+      return mesh;
+    });
   });
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere();
+  // A cell on the seam of the tile stands on both sides of it at once.
+  function inSight({ box, size, u, v }, eye) {
+    const wrap = (k, e) => { const d = k * box - e + box / 2; return d - Math.floor(d / box) * box - box / 2; };
+    const x = wrap(u, eye.x), z = wrap(v, eye.z);
+    for (const dx of Math.abs(x) > (box - size) / 2 ? [x, x - Math.sign(x) * box] : [x]) for (const dz of Math.abs(z) > (box - size) / 2 ? [z, z - Math.sign(z) * box] : [z]) {
+      if (Math.hypot(Math.max(0, Math.abs(dx) - size / 2), Math.max(0, Math.abs(dz) - size / 2)) > box * 0.49) continue;
+      ball.center.set(eye.x + dx, terrainHeight(eye.x + dx, eye.z + dz), eye.z + dz);
+      ball.radius = size * 0.71 + 2.5;
+      if (frustum.intersectsSphere(ball)) return true;
+    }
+    return false;
+  }
   return {
     group,
+    inSight,
     // 1 = everything; the frame-rate governor lowers it on slow machines.
     setDensity(k) { for (const m of meshes) m.geometry.instanceCount = Math.floor(m.userData.count * k); },
-    update(eye) {
+    update(eye, camera) {
       const above = eye.y - Math.max(0, terrainHeight(eye.x, eye.z));
       const inland = eye.x > -330 && eye.x < 250 && eye.z > -60 && eye.z < 290;
       group.visible = inland && above < 34 && U.uUnderwater.value < 1;
+      if (!group.visible) return;
+      if (camera) {
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      }
+      for (const { userData: cell } of meshes) cell.seen = !camera || inSight(cell, eye);
       // Nothing of the fine shell is within reach of an aerial shot.
-      if (meshes[1]) meshes[0].visible = above < 9;
+      for (const m of meshes) m.visible = m.userData.seen && (shells.length < 2 || m.userData.shell > 0 || above < 9);
     },
   };
 }

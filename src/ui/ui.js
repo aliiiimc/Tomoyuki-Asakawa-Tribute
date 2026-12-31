@@ -3,6 +3,7 @@ import { ALBUMS, album, trackAt } from '../data/albums.js';
 import { PRESETS } from '../data/moods.js';
 import { LANDMARKS } from '../world/terrain.js';
 import { CHANNELS } from '../audio/mix.js';
+import { LOOKS } from '../render/looks.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -249,7 +250,9 @@ export function createUI(h) {
         <input type="range" min="0" max="100" step="1" value="${mix[c.id]}" data-mix="${c.id}" style="--v:${mix[c.id]}%" aria-label="${c.label} volume">
         <output>${mix[c.id]}</output></label>`).join('')}
       <footer><small>${album ? (quiet ? 'The coast is quiet under the album. Move Sea or Wind to hear it.' : '') : 'Wind and rain follow the weather.'}</small>
-        <button class="reset">Reset</button></footer>`;
+        <button class="reset">Reset</button></footer>
+      <div class="looks" role="group" aria-label="Image quality"><span>Image</span>${LOOKS.map((l) => `<button data-look="${l.id}" aria-pressed="${l.id === h.getLook()}">${l.label}</button>`).join('')}</div>
+      <small>Light keeps a laptop cool.</small>`;
     mixer.classList.toggle('off', !on);
   }
   function showMixer(on) {
@@ -274,6 +277,12 @@ export function createUI(h) {
   mixer.addEventListener('click', (e) => {
     const action = e.target.closest('button');
     if (!action) return;
+    const { look } = action.dataset;
+    if (look) {
+      h.onLook(look);
+      renderMixer();
+      return $(`[data-look="${look}"]`, mixer).focus({ preventScroll: true });
+    }
     const name = action.className;
     name === 'reset' ? h.onMixReset() : h.onSound();
     renderMixer();

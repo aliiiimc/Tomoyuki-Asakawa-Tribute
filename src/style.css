@@ -713,6 +713,11 @@ body.no-ui #crosshair, body.no-ui #titlecard, body.no-ui #whisper, body.no-ui #h
 #mixer small { font-size: .92rem; line-height: 1.3; font-style: italic; color: var(--ink-dim); }
 #mixer .reset { padding: 8px 0 8px 8px; font-size: .98rem; color: var(--ink-dim); }
 #mixer .reset:hover { color: var(--ink); }
+#mixer .looks { display: flex; align-items: center; gap: 2px; margin-top: 8px; padding-top: 10px; border-top: 1px solid #a4c9ba33; font-size: 1.02rem; }
+#mixer .looks span { flex: 1 0 auto; font-size: 1.08rem; }
+#mixer .looks button { padding: 6px 9px; border-radius: 999px; color: var(--ink-dim); }
+#mixer .looks button:hover { color: var(--ink); }
+#mixer .looks button[aria-pressed='true'] { color: #10202a; background: #ece6d6; }
 body.mixing #hud.on, body.mixing.explore.idle #hud.on { opacity: 1; pointer-events: auto; }
 body.mixing #walk-controls { visibility: hidden; }
 
@@ -1022,11 +1027,15 @@ body.at-harp:not(.panel-open) #hud, body.at-harp #interact-prompt, body.at-harp 
 .harp-octave b { font-weight: 500; font-variant-numeric: lining-nums; }
 #harp-panel .harp-stand { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(219,236,222,.28); }
 #harp-panel kbd { font: 500 12px/1.1 system-ui, sans-serif; border: 1px solid rgba(233,230,220,.35); border-radius: 5px; padding: 3px 6px; margin: 0 3px 0 0; }
+.harp-chords { display: grid; grid-template-columns: repeat(8, minmax(62px, auto)); gap: 5px; }
+#harp-panel .harp-chords button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 4px 9px; border-radius: 9px; background: rgba(242, 217, 164, .13); border: 1px solid rgba(242, 217, 164, .28); font-size: 1.04rem; font-variant-numeric: lining-nums; }
+#harp-panel .harp-chords button:hover { background: rgba(242, 217, 164, .26); }
+#harp-panel .harp-chords button.lit, #harp-panel .harp-chords button:active { background: #f2d9a4; color: #10202a; }
+#harp-panel .harp-chords button.lit kbd { border-color: rgba(16, 32, 42, .4); }
 .harp-keys { display: grid; gap: 4px; }
 .harp-row { display: flex; gap: 4px; }
-.harp-row.r1 { padding-left: 16px; }
-.harp-row.r2 { padding-left: 26px; }
-.harp-row.r3 { padding-left: 44px; }
+.harp-row.r1 { padding-left: 10px; }
+.harp-row.r2 { padding-left: 28px; }
 #harp-panel .harp-row button {
   width: 34px;
   height: 27px;
@@ -1044,6 +1053,8 @@ body.at-harp:not(.panel-open) #hud, body.at-harp #interact-prompt, body.at-harp 
 .harp-help { margin: 0; font-size: .92rem; opacity: .82; text-align: center; }
 .harp-help kbd:not(:first-child) { margin-left: 10px !important; }
 @media (pointer: coarse), (max-height: 620px), (max-width: 620px) {
-  .harp-keys, .harp-help, .harp-stand kbd { display: none; }
+  .harp-keys, .harp-help, #harp-panel .harp-stand kbd, #harp-panel .harp-chords kbd { display: none; }
+  .harp-chords { grid-template-columns: repeat(4, minmax(70px, 1fr)); }
+  #harp-panel .harp-chords button { min-height: 44px; }
   .harp-tunings button { padding: 9px 11px; }
 }

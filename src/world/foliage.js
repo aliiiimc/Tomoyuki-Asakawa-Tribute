@@ -1157,8 +1157,8 @@ export function createFoliage({ lowPower = false } = {}) {
       swingState.vel = clamp(swingState.vel, -1.6, 1.6);
     },
     field,
-    update(dt, mood, elapsed, cameraPos, isExplore) {
-      if (cameraPos) field.update(cameraPos);
+    update(dt, mood, elapsed, cameraPos, isExplore, camera) {
+      if (cameraPos) field.update(cameraPos, camera);
       if (cameraPos) {
         for (const patch of flowers.children) {
           patch.visible = patch.boundingSphere.distanceToPoint(cameraPos) < (lowPower ? 68 : 104);

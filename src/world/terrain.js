@@ -484,6 +484,13 @@ void main(){
   vec3 V = toCam / max(camDist, 1e-4);
   vec2 xz = vWorld.xz;
 
+  // Under this much water nothing of the bed comes back to an eye in the air
+  // (the sea keeps more than 99 %): do not paint what no one will see.
+  if (uUnderwater < 0.01 && cameraPosition.y > 0.3 && (-vWorld.y - 1.6) * 0.34 > 5.2 * max(0.30, V.y)){
+    gl_FragColor = vec4(uWaterDeep * 0.5, 1.0);
+    return;
+  }
+
   // Macro painterly brush variation + crisp multi-scale procedural detail map
   float nBig = fbm(xz * 0.032);
   float nMed = fbm3(xz * 0.16);
@@ -562,13 +569,13 @@ void main(){
   rockCol = mix(rockCol, vec3(0.360, 0.270, 0.190), smoothstep(0.55, 0.95, cliff.z) * 0.30);
   rockCol *= (1.0 - 0.40 * cliff.y) * (0.52 + 0.86 * dRock);
   // Pale tuff on the southern head, stained only where the joints run.
-  float beds = 0.46 * vnoise(vec2(bed * 0.62, nBig * 7.0)) + 0.30 * vnoise(vec2(bed * 2.1, nMed * 6.0)) + 0.24 * cliff.x;
+  float beds = vBiome.z * white <= 0.0 ? 0.0 : 0.46 * vnoise(vec2(bed * 0.62, nBig * 7.0)) + 0.30 * vnoise(vec2(bed * 2.1, nMed * 6.0)) + 0.24 * cliff.x;
   vec3 tuff = mix(vec3(0.42, 0.395, 0.36), vec3(0.68, 0.655, 0.605), smoothstep(0.26, 0.68, beds));
   rockCol = mix(rockCol, tuff * (1.0 - 0.08 * cliff.y) * (0.58 + 0.76 * dRock), white);
   // Thrift, moss and sea campion hold on wherever a ledge is flat enough.
   float ledge = smoothstep(0.60, 0.84, N.y + 0.22 * (dMoss - 0.5) + 0.30 * (cliff.x - 0.5));
   rockCol = mix(rockCol, grassCol * 0.86, ledge * smoothstep(2.0, 6.0, vWorld.y) * 0.90);
-  rockCol = mix(rockCol, vec3(0.46, 0.40, 0.21), smoothstep(0.62, 0.80, vnoise(xz * 0.9 + vWorld.y)) * smoothstep(1.5, 4.0, vWorld.y) * 0.16 * (1.0 - white));
+  if (vBiome.z > 0.0 && vWorld.y > 1.5) rockCol = mix(rockCol, vec3(0.46, 0.40, 0.21), smoothstep(0.62, 0.80, vnoise(xz * 0.9 + vWorld.y)) * smoothstep(1.5, 4.0, vWorld.y) * 0.16 * (1.0 - white));
   float rockWet = max(1.0 - smoothstep(0.2, 2.8, vWorld.y), fallSpray(vWorld));
   rockCol *= mix(1.0, 0.40, rockWet);
 
@@ -677,7 +684,8 @@ void main(){
   // Close to the terminator a shadow map only knows noise. The rock turns away
   // from the light there anyway: let it.
   vec3 face = normalize(vNormal);
-  float reached = sunShadow(vWorld + face * 2.1 * vBiome.z, face) * smoothstep(-0.02, 0.24, dot(face, uMoonDir));
+  float reached = smoothstep(-0.02, 0.24, dot(face, uMoonDir));
+  if (reached > 0.0) reached *= sunShadow(vWorld + face * 2.1 * vBiome.z, face);
   vec3 col = painterlyLit(albedo, N, V, rough, 0.0, ao, reached);
 
   // A small fire burns in every grain: each has its own facet, and flashes when
@@ -856,6 +864,27 @@ export function createBiomeMap([x0, z0, width, depth], w, h) {
   return out;
 }
 
+/** The same relief in squares that share their vertices: the eye, the mirror and
+ * the light each ask only for those in front of them. */
+export function quarter(geo, block = 40) {
+  const pieces = [], from = geo.index.array, at = geo.attributes.position, p = new THREE.Vector3();
+  for (let j = 0; j < NZ - 1; j += block) for (let i = 0; i < NX - 1; i += block) {
+    const wide = Math.min(block, NX - 1 - i), index = [], box = new THREE.Box3();
+    for (let r = j; r < Math.min(j + block, NZ - 1); r++) {
+      const start = (r * (NX - 1) + i) * 6;
+      for (let k = start; k < start + wide * 6; k++) index.push(from[k]);
+    }
+    for (const k of index) box.expandByPoint(p.fromBufferAttribute(at, k));
+    const piece = new THREE.BufferGeometry();
+    for (const name in geo.attributes) piece.setAttribute(name, geo.attributes[name]);
+    piece.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
+    piece.boundingBox = box;
+    piece.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    pieces.push(piece);
+  }
+  return pieces;
+}
+
 export function createTerrain({ lowPower = false } = {}) {
   const geo = createGroundGeometry();
   const lanternUniform = LANTERN_POSITIONS.map((p) => new THREE.Vector3(...p));
@@ -871,7 +900,8 @@ export function createTerrain({ lowPower = false } = {}) {
     vertexShader: terrainVert,
     fragmentShader: terrainFrag,
   });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Group();
+  for (const piece of quarter(geo)) mesh.add(new THREE.Mesh(piece, mat));
   mesh.name = 'Michi · coast and seabed';
   const stones = new THREE.Mesh(
     // The path crosses the spring on a slab: no paving in the water, nor under it;

@@ -19,6 +19,7 @@ import { createClouds } from './render/clouds.js';
 import { createShadows } from './render/shadows.js';
 import { createMirror } from './render/mirror.js';
 import { createGovernor } from './render/governor.js';
+import { createPacer, densityFor, loadLook, lookOf, saveLook } from './render/looks.js';
 import { onLayers, MIRROR } from './render/layers.js';
 import { createMountains } from './world/mountains.js';
 import { createTerrain, terrainHeight, LANDMARKS } from './world/terrain.js';
@@ -92,9 +93,11 @@ scene.add(
 const shadows = createShadows(renderer, scene, { lowPower });
 
 const post = createPost(renderer, scene, camera, { lowPower });
-let resolution = 1; // lowered by the governor when frames take too long
+let look = params.get('quality') === 'high' ? lookOf('finest') : loadLook();
+const pacer = createPacer();
+let resolution = 1, thinning = 1; // lowered by the governor when frames take too long
 function resize() {
-  const pr = PR * resolution;
+  const pr = densityFor(look, innerWidth, innerHeight, PR) * resolution;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(pr);
@@ -106,13 +109,19 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 
+function applyLook() {
+  foliage.field.setDensity(look.grass * thinning);
+  resize();
+}
+applyLook();
+
 // Explicit quality in the URL is respected; otherwise fluidity comes first.
 const governor = createGovernor({
   enabled: !params.has('quality') && !params.has('capture'),
   onChange(level) {
     resolution = [1, 0.85, 0.7, 0.58][level];
-    foliage.field.setDensity([1, 0.8, 0.55, 0.35][level]);
-    resize();
+    thinning = [1, 0.8, 0.55, 0.35][level];
+    applyLook();
   },
 });
 
@@ -231,6 +240,7 @@ const harpPanel = createHarpPanel({
   onShift: (by) => harpist.shift(by),
   onStand: () => player.stand(),
   onKey: (i) => i >= 0 && harpist.touch(i, 0.7),
+  onChord: (n) => harpist.strum(n),
 });
 const harpist = createHarpist({
   canvas,
@@ -244,6 +254,7 @@ const harpist = createHarpist({
     return camera.position.distanceTo(garden.harp.group.position) < 16 ? 'cinema' : false;
   },
   onChange: (state) => harpPanel.set(state),
+  onChord: (n) => harpPanel.chord(n),
   onNote(strength, string) {
     harpPanel.light(string);
     if (strength < 0.4 || Math.random() > 0.4) return;
@@ -424,6 +435,12 @@ const ui = createUI({
   onMixHeard: (id) => {
     if (id === 'harp') audio.pluck(0.45, 0.6);
     if (id === 'steps') [0, 420].forEach((ms) => setTimeout(() => audio.playStep('sand', 0.8), ms));
+  },
+  getLook: () => look.id,
+  onLook: (id) => {
+    look = lookOf(id);
+    saveLook(look);
+    applyLook();
   },
   onMixReset: () => {
     for (const { id } of CHANNELS) id === 'album' ? clock.setVolume(DEFAULT_MIX.album) : audio.setLevel(id, DEFAULT_MIX[id]);
@@ -800,7 +817,28 @@ let lastCut = -1;
 let snapCam = true;
 const lightsTexts = () => loadLights().map((l) => l.text);
 
+// Moving about, sixty pictures a second; looking, listening or sitting, half of
+// that is as calm to the eye and leaves the machine cool.
+const seen = { x: 0, z: 0, yaw: 0, pitch: 0, until: 0 };
+function pace(now) {
+  if (explore && phase === 'journey') {
+    const { position: p, yaw, pitch } = player;
+    const moved = Math.abs(p.x - seen.x) + Math.abs(p.z - seen.z) > 0.004 || Math.abs(yaw - seen.yaw) + Math.abs(pitch - seen.pitch) > 0.0008;
+    if (moved || harpist.running) seen.until = now + 500;
+    Object.assign(seen, { x: p.x, z: p.z, yaw, pitch });
+  }
+  return now < seen.until ? look.walk : look.rest;
+}
+for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel']) {
+  // The first step must not wait for the next slow frame.
+  addEventListener(type, () => { if (explore) seen.until = Math.max(seen.until, performance.now() + 700); }, { passive: true });
+}
+
+let paintedSky = 0;
 function frame(now) {
+  requestAnimationFrame(frame);
+  const rate = pace(now);
+  if (!pacer.due(now, rate)) return;
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = Math.max(last, now);
   elapsed += dt;
@@ -948,7 +986,7 @@ function frame(now) {
   camera.getWorldDirection(fwd);
   U.uTrembleCenter.value.set(camera.position.x + fwd.x * 55, camera.position.z + fwd.z * 55);
 
-  foliage.update(dt, mood, elapsed, camera.position, explore);
+  foliage.update(dt, mood, elapsed, camera.position, explore, camera);
   garden.update(dt, mood, elapsed, camera, explore);
   shore.update(dt, elapsed, camera.position, explore);
   updateSleep(dt);
@@ -1038,20 +1076,24 @@ function frame(now) {
     moonDir: U.uMoonDir.value,
   });
   // The sky, the shadows and the reflection are ready before the frame is.
-  clouds.update();
+  // Clouds drift too slowly to need more than thirty new pictures a second.
+  if (firstFrame || kc === 1 || other || now - paintedSky > 28) {
+    paintedSky = now;
+    clouds.update();
+  }
   if (U.uUnderwater.value < 1 || !shadowed) {
     shadowed = true; // the maps must exist even for a first frame in the deep
     shadows.update(camera.position);
     // Every other frame is enough for a reflection, unless the gaze is turning.
     const turned = 1 - Math.abs(mirrorGaze.dot(camera.quaternion)) > 2e-6;
-    if (camera.position.y > 0.05 && (turned || ++mirrorAge > 1)) {
+    if (camera.position.y > 0.05 && (turned || rate < 40 || ++mirrorAge > 1)) {
       mirrorAge = 0;
       mirrorGaze.copy(camera.quaternion);
       mirror.update(camera);
     }
   }
   post.render();
-  governor.tick(now);
+  governor.tick(now, rate);
 
   if (firstFrame) {
     firstFrame = false;
@@ -1059,7 +1101,6 @@ function frame(now) {
     if (l) l.textContent = '';
     document.body.classList.add('ready');
   }
-  requestAnimationFrame(frame);
 }
 
 setInterval(() => ui.refreshScore(), 1000);
@@ -1067,6 +1108,7 @@ setInterval(() => ui.refreshScore(), 1000);
 window.__tide = {
   garden, shore, harpist, ui, audio, clock,
   get album() { return album; },
+  get look() { return look; },
   playAlbum, SHOTS, U, mood, camera, lights, renderer, scene, player, post, governor, clouds, shadows, mirror,
   seek: (s) => (clock.seek(s), (snap = true)),
   view: (o) => (Object.assign(forced, o), (snap = true)), // { shot, mood }

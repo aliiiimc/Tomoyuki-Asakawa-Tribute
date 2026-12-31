@@ -9,7 +9,7 @@
 
 import { gainOf } from './mix.js';
 import { createGardenSound } from './gardenSound.js';
-import { STRINGS, natural, renderAir, renderString, renderSympathy } from './harpVoice.js';
+import { STRINGS, natural, pitchOf, renderAir, renderString, renderSympathy } from './harpVoice.js';
 
 const SCALES = {
   yo: [0, 2, 5, 7, 9],         // bright open Japanese pentatonic (Spring / Hope / Winter)
@@ -290,7 +290,7 @@ export function createAudio(mix) {
     return buf;
   }
   /** One string under a finger. `freq` is what its pedal makes of it. */
-  function string(i, freq = natural(i), velocity = 0.6, pan = 0, level = 1) {
+  function string(i, freq = natural(i), velocity = 0.6, pan = 0, level = 1, delay = 0) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime, v = Math.max(0.05, Math.min(1, velocity));
@@ -309,7 +309,7 @@ export function createAudio(mix) {
       p.pan.value = Math.max(-0.8, Math.min(0.8, pan));
       g.connect(p).connect(harpBus);
     } else g.connect(harpBus);
-    src.start(now);
+    src.start(now + delay);
     const voice = { src, g };
     sounding.set(i, voice);
     src.onended = () => { if (sounding.get(i) === voice) sounding.delete(i); };
@@ -323,15 +323,17 @@ export function createAudio(mix) {
     voice.src.stop(now + seconds * 2.5);
     sounding.delete(i);
   }
-  /** Both hands laid flat on the strings. */
-  function dampStrings() {
-    for (const i of [...sounding.keys()]) damp(i, 0.24);
+  /** A hand laid flat on the strings: on all of them, or on some. */
+  function dampStrings(which = [...sounding.keys()], seconds = 0.24) {
+    for (const i of which) damp(i, seconds);
   }
   /** The other strings only answer what they are in tune with. */
   let tunedTo = null;
   function tuneStrings(tuning) {
     if (!ctx || tunedTo === tuning) return;
     tunedTo = tuning;
+    // What is still ringing slides with its pedal.
+    for (const [i, voice] of sounding) voice.src.playbackRate.setTargetAtTime(pitchOf(i, tuning) / natural(i), ctx.currentTime, 0.03);
     const [left, right] = renderSympathy(tuning, ctx.sampleRate), ir = ctx.createBuffer(2, left.length, ctx.sampleRate);
     ir.copyToChannel(left, 0);
     ir.copyToChannel(right, 1);

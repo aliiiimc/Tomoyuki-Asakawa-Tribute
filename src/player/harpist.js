@@ -1,34 +1,41 @@
 import * as THREE from 'three';
 import { STAGE } from '../world/lagoon.js';
-import { STRINGS, TUNINGS, pitchOf } from '../audio/harpVoice.js';
+import { CHORDS, STRINGS, TUNINGS, chordOf, pitchOf } from '../audio/harpVoice.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// The keyboard as four rows of strings, read by where a key is and not by what
+// The letters are three rows of strings, read by where a key is and not by what
 // is printed on it. Along a row one goes up string by string; each row starts
-// an octave above the one below, so that a chord falls under one hand.
+// an octave above the one below. The figures above them are whole chords.
 export const ROWS = [
-  ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'],
   ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'],
   ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'],
   ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'],
 ];
-const PLACE = new Map(ROWS.flatMap((row, r) => row.map((code, k) => [code, (3 - r) * 7 + k])));
-export const OCTAVES = 3; // how many places the hands can take along the strings
+const PLACE = new Map(ROWS.flatMap((row, r) => row.map((code, k) => [code, (2 - r) * 7 + k])));
+export const OCTAVES = 4; // how many places the hands can take along the strings
 /** The string under a key, for hands at a given octave, or -1. */
 export function stringFor(code, octave) {
   const place = PLACE.get(code), i = place === undefined ? -1 : place + octave * 7;
   return i < STRINGS ? i : -1;
 }
 
+const OCTAVE = 8, PACE = 0.048; // strings in a short glissando, seconds between two of them
+/** Where a glissando goes from a string: on from the hand, never back to the end of the harp. */
+export function glide(from, back) {
+  const step = from + OCTAVE - 1 >= STRINGS ? -1 : from - OCTAVE + 1 < 0 ? 1 : back;
+  return { at: from, step };
+}
+
 /** The visitor's hands on the harp of the garden. It never plays by itself. */
-export function createHarpist({ canvas, camera, garden, audio, sounding, reachable, onNote, onChange }) {
+export function createHarpist({ canvas, camera, garden, audio, sounding, reachable, onNote, onChord, onChange }) {
   const { harp, life } = garden;
   let tuning = TUNINGS[0], chosen = false, octave = 1;
   const fingers = new Map(); // one per pointer, so that ten can play on glass
   const p = new THREE.Vector2(), away = new THREE.Vector3();
   const near = () => camera.position.distanceTo(harp.group.position) < 70;
 
+  let last = -1, back = 1; // where the hand is, and which way it goes next
   function show(i, strength) {
     if (!near()) return;
     harp.pluck(i, strength);
@@ -38,10 +45,32 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     onNote?.(strength, i);
   }
   function touch(i, strength) {
+    last = i;
+    back = 1;
     show(i, strength);
     if (!sounding()) return;
     audio.tuneStrings(tuning);
     audio.string(i, pitchOf(i, tuning), strength, (i / STRINGS - 0.5) * 0.9);
+  }
+  let chord = [];
+  /** A chord, rolled from the bottom as on a real harp. */
+  function strum(n, strength = 0.6) {
+    const next = chordOf(n, octave);
+    run = null;
+    if (sounding()) {
+      // The hand leaves the chord before, so that two harmonies never blur.
+      audio.tuneStrings(tuning);
+      audio.dampStrings(chord.filter((i) => !next.includes(i)), 0.4);
+    }
+    chord = next;
+    onChord?.(n);
+    next.forEach((i, k) => {
+      const v = strength * (k === 0 ? 1 : 0.80 + 0.03 * k), late = k * 0.034;
+      setTimeout(() => show(i, v), late * 1000);
+      if (sounding()) audio.string(i, pitchOf(i, tuning), v, (i / STRINGS - 0.5) * 0.9, 1, late);
+    });
+    last = next.at(-1);
+    back = 1;
   }
   const at = (e, out) => out.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
 
@@ -72,10 +101,11 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
     else fingers.delete(e.pointerId);
   });
 
-  let run = null, upward = true; // a glissando under way: up the first time, down the next
+  let run = null; // a glissando under way
   const change = () => onChange?.({ tuning, octave });
   const api = {
     press,
+    get running() { return !!run; },
     get tuning() { return tuning; },
     get octave() { return octave; },
     /** The pedals follow the light, until someone sets them. */
@@ -89,6 +119,7 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       tuning = TUNINGS.find((t) => t.id === id) || tuning;
       if (sounding()) audio.tuneStrings(tuning);
       change();
+      if (reachable() === 'seated') strum(0, 0.5); // one hears what was chosen
     },
     shift(by) {
       octave = clamp(octave + by, 0, OCTAVES - 1);
@@ -100,19 +131,31 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
       change();
     },
     touch,
-    damp: () => audio.dampStrings(),
+    strum,
+    damp() {
+      run = null;
+      audio.dampStrings();
+    },
+    /** From where the hand is, one octave and no more, or for as long as it is held; the next one comes back. */
     glissando() {
-      run = upward ? { at: 7, step: 1, clock: 0 } : { at: STRINGS - 4, step: -1, clock: 0 };
-      upward = !upward;
+      const path = glide(last < 0 ? (octave + 1) * 7 + 1 : last, back);
+      run = { ...path, clock: PACE, count: 0, held: true };
+    },
+    release() {
+      if (run) run.held = false;
     },
     update(dt) {
       if (!run) return;
       run.clock += dt;
-      while (run.clock > 0.044) {
-        run.clock -= 0.044;
-        touch(run.at, 0.36 + 0.30 * (1 - Math.abs((run.at / STRINGS) * 2 - 1)));
-        run.at += run.step;
-        if (run.at < 7 || run.at > STRINGS - 4) { run = null; return; }
+      if (reachable() !== 'seated') { run = null; return; }
+      while (run.clock >= PACE) {
+        run.clock -= PACE;
+        const { at: i, step } = run;
+        touch(i, 0.34 + 0.24 * Math.min(1, run.count / (OCTAVE - 1)));
+        back = -step;
+        run.count++;
+        run.at += step;
+        if (run.at < 0 || run.at >= STRINGS || (!run.held && run.count >= OCTAVE)) { run = null; return; }
       }
     },
   };
@@ -122,19 +165,22 @@ export function createHarpist({ canvas, camera, garden, audio, sounding, reachab
   addEventListener('keydown', (e) => {
     if (reachable() !== 'seated' || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape' || e.key === 'Tab') return;
     if (e.target.closest?.('textarea,input,select,[contenteditable]')) return;
-    const { code } = e, i = stringFor(code, octave), act = {
+    const { code } = e, i = stringFor(code, octave), n = /^Digit[1-9]$/.test(code) ? Number(code.at(-1)) - 1 : -1, act = {
       Space: api.glissando, Enter: () => {}, Backspace: api.damp,
       ArrowUp: () => api.shift(1), ArrowDown: () => api.shift(-1),
       ArrowRight: () => api.choose(TUNINGS[(TUNINGS.indexOf(tuning) + 1) % TUNINGS.length].id),
       ArrowLeft: () => api.choose(TUNINGS[(TUNINGS.indexOf(tuning) + TUNINGS.length - 1) % TUNINGS.length].id),
     }[code];
-    if (/^F\d/.test(e.key) || (i < 0 && !act && !/^(Key|Digit|Intl|Home)/.test(code) && !PLACE.has(code))) return;
+    if (/^F\d/.test(e.key) || (i < 0 && !act && !/^(Key|Digit|Intl|Home|Minus|Equal)/.test(code) && !PLACE.has(code))) return;
     if (e.key === 'Enter' && e.target.closest?.('button')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (i >= 0) touch(i, (e.shiftKey ? 0.94 : 0.66) + 0.06 * (Math.random() - 0.5));
+    if (n >= 0 && n < CHORDS) strum(n, e.shiftKey ? 0.88 : 0.6);
+    else if (i >= 0) touch(i, (e.shiftKey ? 0.94 : 0.66) + 0.06 * (Math.random() - 0.5));
     else act?.();
   }, true);
+  addEventListener('keyup', (e) => { if (e.code === 'Space') api.release(); });
+  addEventListener('blur', api.release);
   return api;
 }

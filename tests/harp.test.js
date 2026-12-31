@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRINGS, TUNINGS, natural, pitchOf, renderString, renderSympathy } from '../src/audio/harpVoice.js';
-import { OCTAVES, ROWS, stringFor } from '../src/player/harpist.js';
+import { CHORDS, STRINGS, TUNINGS, chordName, chordOf, natural, pitchOf, renderString, renderSympathy } from '../src/audio/harpVoice.js';
+import { OCTAVES, ROWS, glide, stringFor } from '../src/player/harpist.js';
 
 const RATE = 44100;
 const energy = (ch, from, to) => { let e = 0; for (let k = Math.floor(from * RATE); k < Math.min(ch.length, to * RATE); k++) e += ch[k] ** 2; return e / ((to - from) * RATE); };
@@ -42,4 +42,21 @@ test('every string is under some key, and an octave is one row up', () => {
   assert.equal(stringFor('KeyQ', 1) - stringFor('KeyA', 1), 7);
   assert.equal(stringFor('KeyA', 2) - stringFor('KeyA', 1), 7);
   assert.equal(stringFor('Enter', 1), -1);
+});
+
+test('the chords are named for what they really sound', () => {
+  const names = (id) => Array.from({ length: CHORDS }, (_, n) => chordName(n, TUNINGS.find((t) => t.id === id)));
+  assert.deepEqual(names('major'), ['D', 'Em', 'F♯m', 'G', 'A', 'Bm', 'C♯°', 'D']);
+  assert.deepEqual(names('minor'), ['Dm', 'E°', 'F', 'Gm', 'Am', 'B♭', 'C', 'Dm']);
+  for (let o = 0; o < OCTAVES; o++) for (let n = 0; n < CHORDS; n++) {
+    const strings = chordOf(n, o);
+    assert.ok(strings.length >= 5 && strings.every((s, k) => s < STRINGS && (!k || s > strings[k - 1])), `chord ${n} at ${o}`);
+  }
+});
+
+test('a glissando leaves from the hand, and always has an octave of room', () => {
+  assert.deepEqual(glide(20, 1), { at: 20, step: 1 });
+  assert.deepEqual(glide(27, -1), { at: 27, step: -1 });
+  assert.equal(glide(STRINGS - 1, 1).step, -1);
+  assert.equal(glide(2, -1).step, 1);
 });

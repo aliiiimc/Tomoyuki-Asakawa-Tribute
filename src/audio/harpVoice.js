@@ -22,6 +22,26 @@ export const TUNINGS = [
 ];
 export const pitchOf = (i, tuning) => natural(i) * 2 ** (tuning.pedals[i % 7] / 12);
 
+// Chords: one for each note of the tuning, counted from D, spread as a harpist
+// spreads them, the root under the left hand and the rest under the right.
+export const CHORDS = 8; // the seven, and the first again an octave higher
+const SPREAD = [-7, -3, 0, 2, 4, 7];
+/** The strings of chord `n` for hands at a given octave, from the lowest. */
+export const chordOf = (n, octave) => SPREAD.map((s) => (octave + 1) * 7 + 1 + n + s).filter((i) => i >= 0 && i < STRINGS);
+const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const KINDS = { '4,7': '', '3,7': 'm', '3,6': '°', '4,8': '+', '2,7': 'sus2', '5,7': 'sus4' };
+/** What a musician calls it, in the tuning of the pedals. */
+export function chordName(n, tuning) {
+  const at = [0, 2, 4].map((s) => (NATURALS[(1 + n + s) % 7] + tuning.pedals[(1 + n + s) % 7] + 12) % 12);
+  const names = tuning.pedals.some((p) => p < 0) && !tuning.pedals.some((p) => p > 0) ? FLAT : SHARP;
+  // The lowest note first; if that says nothing, the same three notes turned over.
+  for (const root of at) {
+    const kind = KINDS[at.map((a) => (a - root + 12) % 12).filter(Boolean).sort((a, b) => a - b).join()];
+    if (kind !== undefined) return names[root] + kind;
+  }
+  return names[at[0]];
+}
+
 const noise = (seed) => { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };
 // The sound box: weak under its first air mode, with a few broad resonances.
 const MODES = [[98, 2.6, 1.0], [172, 3.2, 1.3], [246, 3.0, 0.9], [398, 3.4, 0.8], [640, 2.8, 0.55], [1080, 2.4, 0.5], [2100, 1.8, 0.35]];

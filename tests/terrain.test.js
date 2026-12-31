@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SHOTS } from '../src/data/shots.js';
 import {
   HERO_PINES, HOUSE_FLOOR_Y, HOUSE_POS, LANDMARKS, PATH_SAMPLES, TRAILS,
-  createGroundGeometry, crest, pathInfo, shoreZ, surfaceType, terrainHeight,
+  createGroundGeometry, crest, pathInfo, quarter, shoreZ, surfaceType, terrainHeight,
 } from '../src/world/terrain.js';
 import { createStoneGeometry } from '../src/world/groundStones.js';
 
@@ -93,4 +93,14 @@ test('bevels are grounded in both detail modes; only beach gravel is reduced', (
   }
   low.dispose();
   high.dispose();
+});
+
+test('cut in squares, the relief loses no triangle', () => {
+  const geo = createGroundGeometry(), pieces = quarter(geo), key = (a, k) => a[k] * 1e12 + a[k + 1] * 1e6 + a[k + 2];
+  assert.ok(pieces.length > 40);
+  let sum = 0, whole = 0, count = 0;
+  for (let k = 0; k < geo.index.count; k += 3) whole += key(geo.index.array, k) % 9973;
+  for (const { index } of pieces) { count += index.count; for (let k = 0; k < index.count; k += 3) sum += key(index.array, k) % 9973; }
+  assert.equal(count, geo.index.count);
+  assert.equal(Math.round(sum), Math.round(whole));
 });
