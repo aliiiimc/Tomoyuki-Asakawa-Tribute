@@ -11,12 +11,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aliiiimc/Tomoyuki-Asakawa-.git"
+    "url": "git+https://github.com/aliiiimc/endless-tide.git"
   },
   "bugs": {
-    "url": "https://github.com/aliiiimc/Tomoyuki-Asakawa-/issues"
+    "url": "https://github.com/aliiiimc/endless-tide/issues"
   },
-  "homepage": "https://github.com/aliiiimc/Tomoyuki-Asakawa-#readme",
+  "homepage": "https://github.com/aliiiimc/endless-tide#readme",
   "dependencies": {
     "three": "^0.170.0"
   },
