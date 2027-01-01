@@ -1112,3 +1112,6 @@ body:is(.at-harp, .at-piano):not(.panel-open) #hud, body:is(.at-harp, .at-piano)
   .lesson-head { gap: 2px 8px; }
   .lesson-steps { justify-content: flex-start; width: 100%; height: 90px; }
 }
+
+#piano-panel.learning .harp-tunings { display: flex !important; }
+.midi-line a { color: #8fe0d8; }

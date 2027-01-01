@@ -1,5 +1,5 @@
-// The small sounds of the water garden, all made on the spot: the falls, three
-// glass bells, a bush warbler in spring, bell crickets at night, and one cat.
+// The small sounds of the water garden, all made on the spot: the falls, a
+// bush warbler in spring, bell crickets at night, and one cat.
 export function createGardenSound(ctx, { out, close, reverb, noise }) {
   const wet = ctx.createGain();
   wet.gain.value = 0.5;
@@ -38,28 +38,6 @@ export function createGardenSound(ctx, { out, close, reverb, noise }) {
     o.frequency.value = hz;
     o.connect(gain(depth, gurgle.frequency));
     o.start();
-  }
-
-  const ping = (freq, level, decay, when, to, type = 'sine') => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(level, when + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + decay);
-    o.connect(g).connect(to);
-    o.start(when);
-    o.stop(when + decay + 0.05);
-  };
-  const BELLS = [2217, 2637, 2960]; // C#7 E7 F#7: whatever the wind plays is in tune
-  function chime(level = 0.5) {
-    const now = ctx.currentTime, n = 1 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < n; i++) {
-      const f = BELLS[Math.floor(Math.random() * 3)], t = now + i * (0.11 + 0.2 * Math.random()), k = level * (0.10 - 0.02 * i);
-      ping(f, k, 1.7, t, out);
-      ping(f * 2.71, k * 0.35, 0.6, t, out);
-      ping(f * 1.004, k * 0.5, 1.2, t, out);
-    }
   }
 
   // Uguisu: one long breath held on a single note, then the flourish.
@@ -108,18 +86,14 @@ export function createGardenSound(ctx, { out, close, reverb, noise }) {
     s.stop(now + seconds);
   }
 
-  let bell = 2, song = 4, trill = 1;
+  let song = 4, trill = 1;
   return {
-    chime, purr,
+    purr,
     /** Eight times a second at most; everything here fades with distance. */
-    update({ falls, bells, bird, cricket: night, gust, on }) {
+    update({ falls, bird, cricket: night, on }) {
       const now = ctx.currentTime;
       stream.gain.setTargetAtTime(on ? falls : 0, now, 0.6);
       if (!on) return;
-      if (bells > 0.02 && now > bell) {
-        if (gust > 0.42) chime(bells * (0.4 + 0.8 * gust));
-        bell = now + 1.4 + Math.random() * 4.5;
-      }
       if (bird > 0.05 && now > song) { warbler(bird * (0.35 + 0.65 * Math.random())); song = now + 7 + Math.random() * 16; }
       if (night > 0.05 && now > trill) { cricket(1.5 * night * (0.4 + 0.6 * Math.random())); trill = now + 0.5 + Math.random() * 1.8; }
     },

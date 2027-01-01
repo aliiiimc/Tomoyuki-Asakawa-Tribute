@@ -1,4 +1,4 @@
-import { HIGH, LOW } from '../audio/pianoVoice.js';
+import { CHARACTERS, HIGH, LOW } from '../audio/pianoVoice.js';
 
 // The computer keyboard laid out as every piano on a computer is: the bottom
 // row and the one above it make a first manual, the two top rows a second one
@@ -12,9 +12,14 @@ export const PLACES = 5; // octaves the hands can start from, from the second C
 /** The lowest key under the hands. */
 export const baseOf = (octave) => 24 + 12 * octave;
 
+const STORE = 'endless-tide-piano-v1';
+function loadCharacter() {
+  try { return CHARACTERS.find((c) => c.id === localStorage.getItem(STORE)) || CHARACTERS[0]; } catch { return CHARACTERS[0]; }
+}
+
 /** The visitor's hands on the piano of the house. It never plays by itself. */
 export function createPianist({ audio, piano, sounding, reachable, hear = () => null, onPress, onNext, onChange }) {
-  let octave = 2;
+  let octave = 2, character = loadCharacter();
   const down = new Map(); // what holds a key down → the keys
   function press(note, strength = 0.6, by = `key ${note}`) {
     if (note < LOW || note > HIGH) return;
@@ -39,7 +44,7 @@ export function createPianist({ audio, piano, sounding, reachable, hear = () => 
       audio.lift(note);
     }
   }
-  const change = () => onChange?.({ octave, base: baseOf(octave), pedal });
+  const change = () => onChange?.({ octave, base: baseOf(octave), pedal, character });
   let pedal = false;
   const api = {
     press, release,
@@ -50,13 +55,24 @@ export function createPianist({ audio, piano, sounding, reachable, hear = () => 
       change();
     },
     place(at) { api.shift(at - octave); },
+    get character() { return character; },
+    /** Another piano, without a sound: only the next keys will tell. */
+    choose(id) {
+      const next = CHARACTERS.find((c) => c.id === id);
+      if (!next || next === character) return;
+      character = next;
+      audio.setCharacter(id);
+      try { localStorage.setItem(STORE, id); } catch { /* storage unavailable */ }
+      change();
+    },
     // ---- what a teacher needs of the piano
     begin() {}, end() {},
-    sound(note, strength, delay, seconds) {
+    sound(note, strength, delay, seconds, string, until) {
       const tap = (on, when) => setTimeout(() => { piano.press(note, on); onPress?.(note, on); }, when * 1000);
       tap(true, delay);
       tap(false, delay + Math.max(0.12, seconds - 0.05));
-      if (sounding()) audio.strike(note, strength, delay, seconds);
+      // The example changes the pedal with the harmony, and lets the rest ring.
+      if (sounding()) audio.strike(note, strength, delay, Math.max(seconds, until ?? 0));
     },
     showNext(notes) {
       piano.show(notes);
@@ -70,6 +86,7 @@ export function createPianist({ audio, piano, sounding, reachable, hear = () => 
       change();
     },
     prepare() {
+      audio.setCharacter(character.id);
       audio.warmPiano();
       change();
     },

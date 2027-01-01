@@ -1,4 +1,5 @@
 import { MANUAL, PLACES, SPAN, baseOf } from '../player/pianist.js';
+import { CHARACTERS } from '../audio/pianoVoice.js';
 import { createMidiView } from './midiView.js';
 import { keyName, onKeyNames } from './keyNames.js';
 
@@ -6,13 +7,14 @@ const BLACK = new Set([1, 3, 6, 8, 10]);
 
 // What one sees of the piano when seated at it: the keys under the hands, with
 // the letter that plays each. They can be played with the mouse and the fingers.
-export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi, onPedal }) {
+export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi, onPedal, onCharacter }) {
   const el = document.createElement('section');
   el.id = 'piano-panel';
   el.className = 'instrument';
   el.setAttribute('aria-label', 'Piano');
   el.innerHTML = `
     <div class="harp-bar">
+      <div class="harp-tunings" role="group" aria-label="Character">${CHARACTERS.map((c) => `<button data-character="${c.id}">${c.name}</button>`).join('')}</div>
       <div class="harp-octave" role="group" aria-label="Octave"><button data-shift="-1" aria-label="Lower keys">−</button><span>Octave <b></b></span><button data-shift="1" aria-label="Higher keys">+</button></div>
       <button class="pedal" aria-pressed="false">Pedal</button>
       <span class="slot"></span>
@@ -24,7 +26,7 @@ export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi,
     <p class="harp-help keys-help"><kbd>Shift</kbd> louder <kbd>Space</kbd> pedal, while held <kbd>↑ ↓</kbd> octave</p>`;
   document.getElementById('hud').before(el);
   const board = el.querySelector('.piano-keys'), pedalBtn = el.querySelector('.pedal');
-  const midi = createMidiView(el, { usual: 'Keys as they are · K1 volume · K2 brightness · K3 echo · stick bends' });
+  const midi = createMidiView(el, { usual: 'K1 volume · K2 brightness · K3 echo · K5 character · K6 octave · stick bends' });
   let base = -1, wanted = new Set();
   const byNote = new Map();
 
@@ -88,6 +90,7 @@ export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi,
   el.addEventListener('click', (e) => {
     const b = e.target.closest?.('button');
     if (!b) return;
+    if (b.dataset.character) onCharacter(b.dataset.character);
     if (b.dataset.shift) onShift(Number(b.dataset.shift));
     if (b === pedalBtn) onPedal(b.getAttribute('aria-pressed') !== 'true');
     if (b === midi.button) onMidi();
@@ -99,7 +102,8 @@ export function createPianoPanel({ onPress, onRelease, onShift, onStand, onMidi,
     el, midi, mark,
     get base() { return base; },
     show(on) { document.body.classList.toggle('at-piano', on); },
-    set({ octave, base: from, pedal }) {
+    set({ octave, base: from, pedal, character }) {
+      for (const b of el.querySelectorAll('[data-character]')) b.setAttribute('aria-pressed', String(b.dataset.character === character.id));
       if (from !== base) draw(from);
       el.querySelector('.harp-octave b').textContent = octave + 1;
       el.querySelector('[data-shift="-1"]').disabled = octave === 0;

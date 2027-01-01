@@ -58,7 +58,7 @@ export function createLesson(piece, level = 'both', bar = 1) {
   return lesson;
 }
 
-/** The example: calls play(note, strength, delay, seconds, string) a little ahead of time, only while it is asked to. */
+/** The example: calls play(note, strength, delay, seconds, string, until) a little ahead of time, only while it is asked to. */
 export function createExample(lesson, play, onStep) {
   const at = (beat) => timeOf(lesson.piece, beat), times = lesson.steps.map((s) => at(s.start));
   const end = Math.max(...lesson.steps.slice(-9).flatMap((s) => s.notes.map((n) => at(s.start + n.length))));
@@ -70,7 +70,7 @@ export function createExample(lesson, play, onStep) {
       clock += dt;
       while (i < lesson.steps.length && times[i] < clock + AHEAD) {
         const s = lesson.steps[i];
-        for (const { note, length, part, string } of s.notes) play(note, part === 'm' ? 0.62 : part === 'r' ? 0.40 : 0.46, Math.max(0, times[i] - clock), at(s.start + length) - times[i], string);
+        for (const { note, length, part, string } of s.notes) play(note, part === 'm' ? 0.62 : part === 'r' ? 0.40 : 0.46, Math.max(0, times[i] - clock), at(s.start + length) - times[i], string, at((Math.floor(s.start / 3 + 1e-3) + 1) * 3) - times[i]);
         i++;
       }
       let now = i;

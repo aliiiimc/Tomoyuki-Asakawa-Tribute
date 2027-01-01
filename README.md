@@ -41,6 +41,13 @@ Le dossier `dist/` est un site statique, à héberger n'importe où (GitHub Page
 Les tests de relief, de parcours, de collision, de partition et du jardin d'eau se lancent
 avec `npm test`.
 
+### Mise en ligne
+
+Le site est fait pour **Cloudflare Pages**, relié à ce dépôt : commande `npm run build`, dossier
+`dist`. La version de Node est dans `.node-version`, les en-têtes (dont le droit au MIDI) dans
+`public/_headers`. Une fois l'adresse connue, l'écrire dans `src/data/site.js` : les pages qui
+intègrent le site y envoient ceux qui veulent jouer au MIDI.
+
 ## L'image
 
 Tout est calculé en direct, sans aucune image ni modèle importé :
@@ -88,8 +95,9 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   on marche est celui que l'on voit. On peut suivre la carte dans **Places** (`P`),
   épingler une direction et rejoindre un lieu à pied, ou s'y rendre directement.
   `V` et le bouton de mode basculent entre **Explore** et **Cinema**.
-- **Drift without music** : une mer, du vent, de la pluie, des pas sur le sable/bois/herbe
-  et une harpe générés (Web Audio, gammes japonaises *yo*, *hirajōshi*, *insen*) remplacent l'album.
+- **Drift without music** : une mer, du vent, de la pluie et des pas sur le sable/bois/herbe,
+  générés (Web Audio), remplacent l'album. Aucun instrument ne joue sans une main : ni harpe,
+  ni piano, ni clochette.
 - **Interactions** : cliquer ou appuyer sur `R` pour créer un cercle de lumière sur l'eau.
   Un clic ne joue jamais de note, dans aucun des deux albums. Appuyer sur `E` près de la balançoire du jardin pour la pousser ou près
   de la chaise de la chambre pour contempler la mer par la fenêtre.
@@ -114,8 +122,10 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   pas le droit d'utiliser le MIDI.
 - **Le piano** : un vieux piano droit sous la fenêtre de la maison, face à la mer. `E` pour
   s'asseoir ; deux claviers sous les lettres (`Z`… et `Q`…), la souris, les doigts ou un clavier
-  MIDI ; `Espace` tient la pédale. Son calculé touche par touche (marteau, cordes doublées,
-  étouffoirs), sans échantillon.
+  MIDI ; `Espace` tient la pédale. Trois caractères, au choix ou au potard K5 : *Felt*
+  (feutre et brume), *Crystal* (clair, un halo à l'octave), *Old dream* (lointain, une vieille
+  bande). Calculé touche par touche, sans échantillon : marteau, cordes doublées, une floraison
+  qui monte après l'attaque, une grande salle, les autres cordes quand la pédale est tenue.
 - **Apprendre un morceau**, à la harpe comme au piano : la prochaine corde ou touche s'éclaire et
   le morceau attend. Une note compte dans n'importe quelle octave et sonne là où elle est écrite.
   *Melody* ou *Both hands*, reprise par passage, *Listen* pour un exemple. Deux morceaux libres de
@@ -129,7 +139,7 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
 - **Morceau 5, *Tayutai*** : une lumière s'approche. Maintenir le clic pour la garder…
   jusqu'à ce qu'il faille la laisser partir.
 - **Sound** (icône haut-parleur) : un curseur pour la harpe, la mer, le vent, la pluie, le
-  jardin (cascade, clochettes, oiseaux, grillons) et les pas, plus l'album quand il joue.
+  jardin (cascade, oiseaux, grillons) et les pas, plus l'album quand il joue.
   Le réglage est gardé dans le navigateur.
 - **Moods** : une boussole de six émotions par album (pour *Endless Tide* : sombre, triste,
   profond, tourmenté, heureux, plein d'espoir) pour façonner le monde à la main.
@@ -195,7 +205,7 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/data/waterMoods.js`, `waterShots.js` | humeurs et plans de caméra du jardin d'eau |
 | `src/world/lagoon.js` | le creux de la lagune, ses rives et ses sentiers |
 | `src/world/garden*.js`, `harp.js` | le jardin d'eau : plantes, vie, objets, interactions, harpe |
-| `src/audio/gardenSound.js` | sons du jardin : cascade, clochettes, oiseaux, grillons |
+| `src/audio/gardenSound.js` | sons du jardin : cascade, oiseaux, grillons |
 | `src/data/tracks.js` | minutages, titres, textes, **partition** (humeurs, plans, murmures) |
 | `src/data/moods.js` | le vocabulaire des humeurs (couleurs, soleil ou lune, nuages, vagues, pétales, pluie, neige…) |
 | `src/data/shots.js` | les plans de caméra sur l'île unifiée |
@@ -209,7 +219,8 @@ regarder, et commandes à l'écran pour interagir, sauter ou plonger.
 | `src/audio/pianoVoice.js`, `src/player/pianist.js`, `src/world/piano.js` | le piano : son, mains, meuble |
 | `src/player/lesson.js`, `src/player/teacher.js` | les leçons, sans son ni image, et leur lien avec un instrument |
 | `src/world/seaRail.js`, `src/world/seaTrain.js` | la voie, le trajet, les voitures et les haltes |
-| `src/audio/audio.js` | mer, vent, pluie, harpe générée multi-gammes, filtre sous-marin et bruits de pas |
+| `src/data/site.js` | l'adresse du site |
+| `src/audio/audio.js` | mer, vent, pluie, train, mélange des instruments, filtre sous-marin et bruits de pas |
 
 ## Crédits
 

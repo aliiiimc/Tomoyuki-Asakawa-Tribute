@@ -85,20 +85,22 @@ export function createMidi({ onAction, onState }) {
     name = best?.name || '';
     set(best ? 'on' : 'waiting');
   }
+  // Firefox does not say what a frame may do: inside another page, a refusal is that page's.
+  const framed = () => { try { return window.self !== window.top; } catch { return true; } };
   const allowed = () => (document.permissionsPolicy || document.featurePolicy)?.allowsFeature?.('midi') !== false;
   return {
     get state() { return state; },
     async connect() {
       if (access) return plug();
       if (!allowed()) return set('blocked');
-      if (!navigator.requestMIDIAccess) return set('absent');
+      if (!navigator.requestMIDIAccess) return set(framed() ? 'blocked' : 'absent');
       set('asking');
       try {
         access = await navigator.requestMIDIAccess();
         access.onstatechange = plug;
         plug();
       } catch (e) {
-        set(e.name === 'SecurityError' && !allowed() ? 'blocked' : 'denied');
+        set(framed() ? 'blocked' : 'denied');
       }
     },
     /** Without a question, for someone who has already said yes. */

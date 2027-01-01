@@ -1,35 +1,28 @@
 // Generated soundscape:
 // - Swelling ocean waves (filtered brown noise)
 // - Wind in gusts and steady rain, following the mood on screen
-// - A concert harp, string by string (harpVoice.js), with harmonically evolving Japanese scales
-//   (yo for spring/hope, hirajoshi for memory/autumn/abyss, crystalline winter)
+// - A concert harp and a piano, string by string (harpVoice.js, pianoVoice.js), which only
+//   ever sound under somebody's hands
 // - Smooth underwater low-pass absorption & surface plunge
 // - The white shore: small waves that arrive one by one, a little wind, nothing else
 // - Subtle procedural footsteps tailored to sand, grass, wood, rock, and water wading
 
 import { gainOf } from './mix.js';
 import { createGardenSound } from './gardenSound.js';
-import { ROOTS, damped, hertz, renderKey, rootOf } from './pianoVoice.js';
+import { CHARACTERS, ROOTS, damped, hertz, renderHall, renderKey, renderOpenStrings, rootOf } from './pianoVoice.js';
 import { STRINGS, TUNINGS, natural, renderAir, renderString, renderSympathy } from './harpVoice.js';
 
-const SCALES = {
-  yo: [0, 2, 5, 7, 9],         // bright open Japanese pentatonic (Spring / Hope / Winter)
-  hirajoshi: [0, 2, 3, 7, 8],  // wistful minor Japanese pentatonic (Sorrow / Abyss / Michi)
-  insen: [0, 1, 5, 7, 10],     // nocturnal contemplative (Deep / Rain)
-};
-const BASE_HZ = 146.83; // D3
-const HARP = 0.21, ANSWER = 0.055, ECHO = 0.30, PIANO = 0.29;
+const HARP = 0.21, ANSWER = 0.055, ECHO = 0.30, PIANO = 0.27;
 
 export function createAudio(mix) {
   let ctx = null;
-  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, pianoBus, answer, far, reverb, stepBus, wind, rain, garden;
+  let master, worldBus, underFilter, seaGain, seaShelter, seaFilter, shoreGain, airBuffer, harpBus, answer, far, reverb, stepBus, wind, rain, garden;
   const faders = {}; // one gain per slider
   let noiseBuf = null;
   let seaOn = false;
   let lastAir = 0;
   let swellTimer = null;
   let isUnder = false, drowsy = 0, calm = 0, lapping = null;
-  let scaleName = 'yo';
 
   function ensure() {
     if (ctx) return ctx;
@@ -91,13 +84,6 @@ export function createAudio(mix) {
     far.gain.value = ECHO * shape.echo * 2;
     harpBus.connect(air).connect(far).connect(faders.harp);
     answer.connect(air);
-    // The piano stands in a small room: closer, with little of that air.
-    pianoBus = ctx.createGain();
-    pianoBus.gain.value = PIANO;
-    pianoBus.connect(faders.harp);
-    const room = ctx.createGain();
-    room.gain.value = 0.42;
-    pianoBus.connect(room).connect(air);
     faders.sea.connect(reverb);
 
     stepBus = ctx.createGain();
@@ -200,7 +186,7 @@ export function createAudio(mix) {
   }
 
   /** Once per frame: how hard it blows and rains, from 0 to 1. */
-  function setAir({ blow, gust, fall, indoors, shelter = 0, falls = 0, bells = 0, bird = 0, cricket = 0 }) {
+  function setAir({ blow, gust, fall, indoors, shelter = 0, falls = 0, bird = 0, cricket = 0 }) {
     if (!ctx || ctx.currentTime - lastAir < 0.12) return;
     lastAir = ctx.currentTime;
     const to = (param, value, time = 0.5) => param.setTargetAtTime(value, lastAir, time);
@@ -216,7 +202,7 @@ export function createAudio(mix) {
     to(rain.patter.gain.gain, indoors ? 0.7 : 0.35);
     // Behind the bar the swell is only a rumour.
     to(seaShelter.gain, (1 - 0.82 * shelter) * (1 - 0.86 * calm), 1.2);
-    garden.update({ falls: falls * here, bells: bells * here, bird: bird * here, cricket: cricket * here, gust, on: seaOn });
+    garden.update({ falls: falls * here, bird: bird * here, cricket: cricket * here, on: seaOn });
   }
 
   function swell() {
@@ -337,7 +323,10 @@ export function createAudio(mix) {
   function shapeHarp(name, value) {
     shape[name] = value;
     if (!ctx) return;
-    if (name === 'echo') far.gain.setTargetAtTime(ECHO * value * 2, ctx.currentTime, 0.05);
+    if (name === 'echo') {
+      far.gain.setTargetAtTime(ECHO * value * 2, ctx.currentTime, 0.05);
+      for (const { wet, c } of houses.values()) wet.gain.setTargetAtTime(c.wet * value * 2, ctx.currentTime, 0.05);
+    }
     if (name === 'answer') answer.gain.setTargetAtTime(ANSWER * value * 2, ctx.currentTime, 0.05);
   }
   function bendStrings(cents) {
@@ -425,15 +414,62 @@ export function createAudio(mix) {
 
   // ---- the piano of the house
   const keys = new Map(), pressed = new Map(), held = new Set(); // recordings, voices, keys that only the pedal holds
-  let pedal = false;
+  const houses = new Map(); // for each character, the place where it is heard
+  let pedal = false, character = CHARACTERS[0];
+  const impulse = (chs) => {
+    const ir = ctx.createBuffer(2, chs[0].length, ctx.sampleRate), c = ctx.createConvolver();
+    chs.forEach((ch, n) => ir.copyToChannel(ch, n));
+    c.normalize = false;
+    c.buffer = ir;
+    return c;
+  };
+  function houseOf(c) {
+    if (houses.has(c)) return houses.get(c);
+    const level = (value) => { const g = ctx.createGain(); g.gain.value = value; return g; };
+    const bus = level(PIANO * c.level), dry = level(c.dry), wet = level(c.wet * shape.echo * 2), open = level(0);
+    let from = bus;
+    if (c.veil) for (const [type, hz] of [['highpass', c.veil[0]], ['lowpass', c.veil[1]]]) {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = 0.4;
+      from = from.connect(f);
+    }
+    if (c.wow) {
+      // A tape that turns a little slower, then a little faster.
+      const tape = ctx.createDelay(0.05), slow = ctx.createOscillator(), depth = level(c.wow[1]);
+      tape.delayTime.value = 0.012;
+      slow.frequency.value = c.wow[0];
+      slow.connect(depth).connect(tape.delayTime);
+      slow.start();
+      from = from.connect(tape);
+    }
+    from.connect(dry).connect(faders.harp);
+    from.connect(impulse(renderHall(c.hall, ctx.sampleRate))).connect(wet).connect(faders.harp);
+    strings88 ??= renderOpenStrings(ctx.sampleRate);
+    from.connect(open).connect(impulse(strings88)).connect(wet);
+    const house = { bus, wet, open, c };
+    houses.set(c, house);
+    return house;
+  }
+  let strings88 = null;
   function keyBuffer(root) {
     if (keys.has(root)) return keys.get(root);
-    const [left, right] = renderKey(root, ctx.sampleRate), buf = ctx.createBuffer(2, left.length, ctx.sampleRate);
+    const [left, right] = renderKey(root, ctx.sampleRate, character), buf = ctx.createBuffer(2, left.length, ctx.sampleRate);
     buf.copyToChannel(left, 0);
     buf.copyToChannel(right, 1);
     keys.set(root, buf);
     return buf;
   }
+  /** Another character. Silent: what still rings goes on ringing where it was played. */
+  function setCharacter(id) {
+    const next = CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
+    if (next === character) return;
+    character = next;
+    keys.clear(); // one at a time in memory
+    warmPiano();
+  }
+  /** The hammer leaves, the string is stilled: in this room nothing stops, it fades. */
   function quiet(note, seconds, delay = 0) {
     const voice = pressed.get(note);
     if (!voice) return;
@@ -448,28 +484,29 @@ export function createAudio(mix) {
   function strike(note, velocity = 0.6, delay = 0, hold = 0) {
     ensure();
     if (ctx.state === 'suspended') ctx.resume();
-    quiet(note, 0.03, delay);
-    const v = Math.max(0.04, Math.min(1, velocity)), root = rootOf(note), f = hertz(note);
+    quiet(note, 0.05, delay);
+    const v = Math.max(0.04, Math.min(1, velocity)), root = rootOf(note), f = hertz(note), [a, b, low, more] = character.colour;
     const src = ctx.createBufferSource(), g = ctx.createGain(), soft = ctx.createBiquadFilter();
     src.buffer = keyBuffer(root);
     src.playbackRate.value = 2 ** ((note - root) / 12);
     if (bent && src.detune) src.detune.value = bent;
-    // A harder felt for a harder blow.
+    // A harder blow is brighter before it is louder.
     soft.type = 'lowpass';
-    soft.Q.value = 0.25;
-    soft.frequency.value = Math.min(18000, (f * (1.6 + 13 * v * v) + 380 + 3600 * v * v) * 2 ** ((shape.brightness - 0.5) * 3));
-    g.gain.value = 1.1 * v ** 1.25;
+    soft.Q.value = 0.2;
+    soft.frequency.value = Math.min(18000, (f * (a + b * v * v) + low + more * v * v) * 2 ** ((shape.brightness - 0.5) * 3));
+    g.gain.value = 1.05 * v ** 1.15;
     src.connect(soft).connect(g);
+    const { bus } = houseOf(character);
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
-      p.pan.value = (note - 64.5) / 87 * 0.7;
-      g.connect(p).connect(pianoBus);
-    } else g.connect(pianoBus);
+      p.pan.value = (note - 64.5) / 87 * 0.8;
+      g.connect(p).connect(bus);
+    } else g.connect(bus);
     const at = ctx.currentTime + delay;
     src.start(at);
     if (hold && damped(note)) {
-      g.gain.setTargetAtTime(0, at + hold, 0.10);
-      src.stop(at + hold + 0.8);
+      g.gain.setTargetAtTime(0, at + hold, character.release);
+      src.stop(at + hold + character.release * 7);
     }
     const voice = { src, g };
     pressed.set(note, voice);
@@ -479,39 +516,30 @@ export function createAudio(mix) {
   function lift(note) {
     if (!pressed.has(note) || !damped(note)) return;
     if (pedal) held.add(note);
-    else quiet(note, note < 45 ? 0.10 : 0.06);
+    else quiet(note, character.release * (note < 45 ? 1.25 : 1));
   }
   function setPedal(down) {
     pedal = down;
+    if (ctx) for (const { open } of houses.values()) open.gain.setTargetAtTime(down ? 0.16 : 0, ctx.currentTime, down ? 0.06 : 0.25);
     if (!down) for (const note of [...held]) lift(note);
   }
   function liftAll() {
-    pedal = false;
-    for (const note of [...pressed.keys()]) quiet(note, 0.12);
+    setPedal(false);
+    for (const note of [...pressed.keys()]) quiet(note, character.release);
   }
-  let warmingKeys = false;
+  let warmingKeys = null;
   function warmPiano() {
-    if (!ctx || warmingKeys) return;
-    warmingKeys = true;
+    if (!ctx || warmingKeys === character) return;
+    const mine = warmingKeys = character;
     const order = ROOTS.filter((n) => !keys.has(n)).sort((a, b) => Math.abs(a - 62) - Math.abs(b - 62));
+    setTimeout(() => houseOf(mine), 0);
     const next = () => {
-      if (!order.length) { warmingKeys = false; return; }
+      if (warmingKeys !== mine) return; // somebody chose another meanwhile
+      if (!order.length) { warmingKeys = null; return; }
       keyBuffer(order.shift());
       setTimeout(next, 20);
     };
-    next();
-  }
-
-  /** A note of the generated harp, by height from 0 to 1 in the scale of the hour. */
-  function pluck(height = 0.5, velocity = 0.7) {
-    ensure();
-    const scale = SCALES[scaleName] || SCALES.yo, steps = scale.length * 3;
-    const s = Math.max(0, Math.min(steps - 1, Math.floor(height * steps)));
-    const freq = BASE_HZ * 2 ** ((Math.floor(s / scale.length) * 12 + scale[s % scale.length]) / 12);
-    let i = 0;
-    while (i < STRINGS - 1 && natural(i) < freq * 0.985) i++;
-    // On the coast it is heard from a distance.
-    string(i, freq, velocity, (Math.random() - 0.5) * 0.6, 0.5);
+    setTimeout(next, 20);
   }
 
   function playStep(surface = 'sand', strength = 0.6) {
@@ -605,13 +633,6 @@ export function createAudio(mix) {
     if (!isUnder) underFilter.frequency.setTargetAtTime(18000 * Math.pow(0.05, k), ctx.currentTime, 0.4);
   }
 
-  function setMoodScale(mood) {
-    if (mood.rain > 0.35 || mood.photos > 0.3) scaleName = 'hirajoshi';
-    else if (mood.stars > 0.5 || mood.snow > 0.4) scaleName = 'yo';
-    else if (mood.warmth < -0.15) scaleName = 'insen';
-    else scaleName = 'yo';
-  }
-
   return {
     unlock() {
       ensure();
@@ -628,7 +649,6 @@ export function createAudio(mix) {
     get seaOn() {
       return seaOn;
     },
-    pluck,
     string,
     warmStrings,
     tuneStrings,
@@ -639,13 +659,13 @@ export function createAudio(mix) {
     liftAll,
     setPedal,
     warmPiano,
+    setCharacter,
     bendStrings,
     purr: (seconds) => ctx && garden.purr(seconds),
     playStep,
     playSplash,
     setUnderwater,
     setDrowse,
-    setMoodScale,
     setMuted(m) {
       ensure();
       master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.3);

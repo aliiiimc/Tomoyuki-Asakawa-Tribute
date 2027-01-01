@@ -42,6 +42,7 @@ import { createLessonView } from './ui/lessonView.js';
 import { createTeacher } from './player/teacher.js';
 import { createPianoPanel } from './ui/pianoPanel.js';
 import { PLACES, createPianist } from './player/pianist.js';
+import { CHARACTERS } from './audio/pianoVoice.js';
 import { choice, createMidi, tuningAt } from './player/midi.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -258,6 +259,7 @@ const pianoPanel = createPianoPanel({
   onRelease: (by) => pianist.release(by),
   onShift: (by) => pianist.shift(by),
   onPedal: (down) => pianist.pedal(down),
+  onCharacter: (id) => pianist.choose(id),
   onStand: () => player.stand(),
   onMidi: () => midi.connect(),
 });
@@ -293,7 +295,10 @@ const midi = createMidi({
     else if (a.type === 'note' || (a.type === 'chord' && at === pianist)) at === harpist ? harpist.key(a.note, a.strength, keysInStyle) : pianist.press(a.note, a.strength, `midi ${a.note}`);
     else if (a.type === 'chord') harpist.strum(a.n, a.strength, a.up);
     else if (a.name === 'tuning') {
-      if (at !== harpist) return;
+      if (at === pianist) {
+        pianist.choose(CHARACTERS[choice(a.value, CHARACTERS.length)].id);
+        return panel.midi.say(pianist.character.name);
+      }
       if (tuningAt(a.value) !== harpist.tuning) harpist.choose(tuningAt(a.value).id);
       panel.midi.say(harpist.tuning.name);
     } else if (a.name === 'octave') {
@@ -897,7 +902,6 @@ let last = performance.now();
 let elapsed = 0;
 let wasUnder = false;
 let splash = 0;
-let noteTimer = 0;
 let firstFrame = true;
 let shadowed = false;
 let mirrorAge = 9;
@@ -1059,7 +1063,6 @@ function frame(now) {
   U.uUnderwater.value = THREE.MathUtils.smoothstep(depth, -0.18, 0.18);
   U.uDepth.value = Math.max(0, depth);
   audio.setUnderwater(under);
-  audio.setMoodScale(mood);
   harpist.tune(mood.sun < 0.5 ? 'minor' : 'major');
   harpPanel.show(explore && phase === 'journey' && player.sitting === 'harp');
   if (harpist.seated) player.nod(harpTeacher.lesson ? -0.30 : -0.235);
@@ -1099,7 +1102,7 @@ function frame(now) {
   living.update(mood);
   mountains.visible = U.uUnderwater.value < 1;
 
-  // --- automatic harp rings & generated harp
+  // --- circles that open on the water by themselves, without a sound
   if (phase !== 'intro' && !under && away < 0.5) {
     const rate = mood.ripples * 0.42;
     if (Math.random() < rate * dt) {
@@ -1108,19 +1111,6 @@ function frame(now) {
       addRipple(camera.position.x + fwd.x * d - fwd.z * side, camera.position.z + fwd.z * d + fwd.x * side, 0.5 + Math.random() * 0.6);
     }
   }
-  const improvising = phase === 'journey' && clock.mode === 'drift' && clock.playing && generatedSound && !free;
-  // Never over somebody's playing, nor on the sea train.
-  if (improvising && album.region !== 'garden' && away < 0.3 && !riding && !pianist.seated) {
-    noteTimer -= dt;
-    if (noteTimer <= 0) {
-      const busy = 0.1 + mood.ripples * 0.45 + mood.sparks * 0.3 + mood.fireflies * 0.3 + mood.falling * 1.2 + mood.flute * 0.2;
-      noteTimer = (0.6 + Math.random() * 2.4) / busy;
-      const bright = Math.min(1, mood.glitter / 1.6) * (1 - mood.rain * 0.4);
-      audio.pluck(Math.random() * (0.25 + 0.6 * bright) + (mood.falling > 0.5 ? 0.3 : 0), 0.35 + Math.random() * 0.3);
-      if (mood.ripples > 0.05 && !under) addRipple(camera.position.x + fwd.x * 60 + (Math.random() - 0.5) * 60, camera.position.z + fwd.z * 60, 0.8);
-    }
-  }
-
   // --- Tayutai hold interaction (in Cinema mode)
   const holdHint = phase === 'journey' && !explore ? updateHold(t, dt) : null;
 

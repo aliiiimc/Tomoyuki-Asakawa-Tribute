@@ -76,9 +76,9 @@ export function createGarden({ lowPower = false } = {}) {
     /** How the place sounds from here, each from 0 to 1. */
     hear(p, mood) {
       const d = shoreDistance(p.x, p.z), shelter = Math.min(1, Math.max(0, (34 - d) / 30));
-      const falls = Math.hypot(p.x - FALLS.mouth, p.z - FALLS.z, p.y - 1), bell = Math.hypot(p.x - porch.x, p.z - porch.z);
+      const falls = Math.hypot(p.x - FALLS.mouth, p.z - FALLS.z, p.y - 1);
       const day = mood.sun * (1 - mood.rain) * (1 - Math.min(1, mood.snow * 3)) * shelter;
-      return { shelter, falls: shelter * 0.9 / (1 + (falls / 9) ** 2), bells: shelter / (1 + (bell / 8) ** 2), bird: day * mood.blossom * 0.9, cricket: (1 - mood.sun) * shelter * (1 - mood.rain) };
+      return { shelter, falls: shelter * 0.9 / (1 + (falls / 9) ** 2), bird: day * mood.blossom * 0.9, cricket: (1 - mood.sun) * shelter * (1 - mood.rain) };
     },
     resolveCollision: obstacles.resolveCollision,
     update(dt, mood, t, camera, walking) {
