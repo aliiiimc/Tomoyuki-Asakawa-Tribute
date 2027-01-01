@@ -1,0 +1,6 @@
+{
+  // Cloudflare serves what `npm run build` leaves in dist, and nothing else runs.
+  "name": "endless-tide",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

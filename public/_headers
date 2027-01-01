@@ -1,4 +1,4 @@
-# Read by Cloudflare Pages.
+# Read by Cloudflare when it serves the site.
 /*
   Permissions-Policy: midi=(self), fullscreen=(self "https://www.youtube.com"), autoplay=(self "https://www.youtube.com")
   X-Content-Type-Options: nosniff

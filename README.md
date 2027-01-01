@@ -43,8 +43,9 @@ avec `npm test`.
 
 ### Mise en ligne
 
-Le site est fait pour **Cloudflare Pages**, relié à ce dépôt : commande `npm run build`, dossier
-`dist`. La version de Node est dans `.node-version`, les en-têtes (dont le droit au MIDI) dans
+Le site est fait pour **Cloudflare** (Workers Builds), relié à ce dépôt : dossier racine `/`,
+construction `npm run build`, déploiement `npx wrangler deploy`. `wrangler.jsonc` lui dit de
+servir `dist`. La version de Node est dans `.node-version`, les en-têtes (dont le droit au MIDI) dans
 `public/_headers`. Une fois l'adresse connue, l'écrire dans `src/data/site.js` : les pages qui
 intègrent le site y envoient ceux qui veulent jouer au MIDI.
 
