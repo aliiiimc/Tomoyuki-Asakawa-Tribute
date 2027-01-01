@@ -654,6 +654,7 @@ export function createAudio(mix) {
     tuneStrings,
     dampStrings,
     shapeHarp,
+    shapeOf: (name) => shape[name],
     strike,
     lift,
     liftAll,

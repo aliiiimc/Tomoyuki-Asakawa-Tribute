@@ -12,14 +12,17 @@ export const CHANNELS = [
 // 70 is the balance the coast was mixed at; there is room above it.
 export const DEFAULT_MIX = { album: 100, harp: 70, sea: 70, wind: 70, rain: 70, garden: 70, steps: 70 };
 
-const STORE = 'endless-tide-mix-v1';
+const STORE = 'endless-tide-mix-v2', BEFORE = 'endless-tide-mix-v1';
 const clean = (v, fallback) => (Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : fallback);
 
 // Merely naming localStorage throws in a sandboxed frame: keep it inside the try.
 export function loadMix(storage) {
   let saved = {};
   try {
-    saved = JSON.parse((storage || localStorage).getItem(STORE)) || {};
+    const shelf = storage || localStorage, now = shelf.getItem(STORE), old = now ? null : shelf.getItem(BEFORE);
+    saved = JSON.parse(now || old) || {};
+    // A knob could once leave the instruments silent for good: not any more.
+    if (old && saved.harp < 15) delete saved.harp;
   } catch {
     /* storage unavailable */
   }

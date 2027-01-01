@@ -28,14 +28,21 @@ export function createMidiView(panel, { usual, before = () => '', after = () => 
       if (state !== 'on') { line.innerHTML = WORDS[state] || ''; return; }
       line.innerHTML = `${before()}<span class="said">${learning ? 'Hit pad 1…' : usual}</span>${after(learning)}`;
     },
+    /** A note has come in: the button blinks, and the line names it. */
+    hear(text) {
+      button.classList.remove('hears');
+      void button.offsetWidth; // start the blink again
+      button.classList.add('hears');
+      this.say(text);
+    },
     /** What a knob has just done, in place of the reminder. */
-    say(text) {
+    say(text, time = 1600) {
       const said = line.querySelector('.said');
       if (!said) return;
       const reminder = said.dataset.usual ??= said.textContent;
       said.textContent = text;
       clearTimeout(told);
-      told = setTimeout(() => (said.textContent = reminder), 1600);
+      told = setTimeout(() => (said.textContent = reminder), time);
     },
   };
 }

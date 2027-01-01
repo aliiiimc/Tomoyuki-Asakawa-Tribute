@@ -118,7 +118,8 @@ Tout est calculé en direct, sans aucune image ni modèle importé :
   notes*) ou seulement celles du style choisi (*In the style*), avec la force du doigt ; les
   8 pads jouent les 8 accords, une octave plus haut en banque B ; les potards règlent K1 le
   volume, K2 la brillance, K3 l'écho, K4 la résonance, K5 le style, K6 l'octave ; le joystick
-  plie la note. *Set pads* apprend où commencent les pads d'un autre réglage. Il faut Chrome,
+  plie la note. Un potard ne prend la main qu'en passant par la valeur du moment, et ne coupe
+  jamais le son. Le bouton clignote et nomme chaque note reçue. *Set pads* apprend où commencent les pads d'un autre réglage. Il faut Chrome,
   Edge ou Firefox (pas Safari), et une page ouverte directement : une page qui l'intègre n'a
   pas le droit d'utiliser le MIDI.
 - **Le piano** : un vieux piano droit sous la fenêtre de la maison, face à la mer. `E` pour

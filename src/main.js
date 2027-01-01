@@ -43,7 +43,7 @@ import { createTeacher } from './player/teacher.js';
 import { createPianoPanel } from './ui/pianoPanel.js';
 import { PLACES, createPianist } from './player/pianist.js';
 import { CHARACTERS } from './audio/pianoVoice.js';
-import { choice, createMidi, tuningAt } from './player/midi.js';
+import { choice, createMidi, createPickup, tuningAt } from './player/midi.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const params = new URLSearchParams(location.search);
@@ -217,6 +217,8 @@ const player = createPlayerController({
       ui.toast(railway.asked ? `You get off at the next halt: ${railway.journey.next.name}` : 'You stay on', 3600);
     } else if (kind === 'piano') {
       pianist.prepare();
+      const words = audible();
+      if (words) ui.toast(words, 4200);
       midi.resume();
     } else gardenGesture(kind);
   },
@@ -276,10 +278,26 @@ const pianist = createPianist({
 });
 // A MIDI keyboard plays the instrument one is seated at, and no other.
 let keysInStyle = false, invited = false;
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const pickup = createPickup(), LEAST = 15; // percent: a knob never silences an instrument
+const KNOB_NAMES = { volume: 'Volume', brightness: 'Brightness', echo: 'Echo', answer: 'Resonance' };
+/** Nobody sits down to hear nothing: an instrument left at the bottom comes back up. */
+function audible() {
+  if (!generatedSound) return 'The sound is off: stand up, then press the speaker';
+  if (mix.harp >= 8) return '';
+  mix.harp = DEFAULT_MIX.harp;
+  audio.setLevel('harp', mix.harp);
+  saveMix(mix);
+  return `The instruments were silent: back to ${mix.harp}`;
+}
 const midi = createMidi({
   onState(state) {
     harpPanel.midi.set(state);
     pianoPanel.midi.set(state);
+  },
+  onSilence() {
+    const text = 'Your keyboard is there, but no note has come in. Press a key; if nothing changes, quit the browser and open it again with the keyboard plugged in.';
+    for (const { midi: view } of [harpPanel, pianoPanel]) view.say(text, 20000);
   },
   onAction(a) {
     if (a.type === 'off') return pianist.release(`midi ${a.note}`);
@@ -290,6 +308,7 @@ const midi = createMidi({
       return;
     }
     const panel = at === harpist ? harpPanel : pianoPanel;
+    if (a.type === 'note' || a.type === 'chord') panel.midi.hear(audible() || (a.type === 'chord' && at === harpist ? `Chord ${a.n + 1}` : `${NOTE_NAMES[a.note % 12]}${Math.floor(a.note / 12) - 1}`));
     if (a.type === 'bend') audio.bendStrings(a.value * 200);
     else if (a.type === 'pedal') at === pianist && pianist.pedal(a.down);
     else if (a.type === 'note' || (a.type === 'chord' && at === pianist)) at === harpist ? harpist.key(a.note, a.strength, keysInStyle) : pianist.press(a.note, a.strength, `midi ${a.note}`);
@@ -305,13 +324,15 @@ const midi = createMidi({
       at.place(choice(a.value, at === harpist ? OCTAVES : PLACES));
       panel.midi.say(`Octave ${at.octave + 1}`);
     } else {
-      const percent = Math.round(a.value * 100);
+      const present = a.name === 'volume' ? mix.harp / 100 : audio.shapeOf(a.name), value = pickup(a.name, a.value, present);
+      if (value === null) return panel.midi.say(`${KNOB_NAMES[a.name]} ${Math.round(present * 100)}: turn until you reach it (${Math.round(a.value * 100)})`);
+      const percent = Math.max(a.name === 'volume' ? LEAST : 0, Math.round(value * 100));
       if (a.name === 'volume') {
         mix.harp = percent;
         audio.setLevel('harp', percent);
         saveMix(mix);
-      } else audio.shapeHarp(a.name, a.value);
-      panel.midi.say(`${{ volume: 'Volume', brightness: 'Brightness', echo: 'Echo', answer: 'Resonance' }[a.name]} ${percent}`);
+      } else audio.shapeHarp(a.name, value);
+      panel.midi.say(`${KNOB_NAMES[a.name]} ${percent}`);
     }
   },
 });
@@ -355,6 +376,8 @@ function gardenGesture(kind) {
     harpist.prepare();
     midi.resume();
     ui.toast(matchMedia('(pointer: coarse)').matches ? 'Slide your fingers across the strings' : 'Play it with the keyboard, or sweep the strings with the mouse', 4600);
+    const words = audible();
+    if (words) ui.toast(words, 4200);
   } else if (kind === 'hammock') {
     ui.toast('Nothing to do until evening', 2800);
   } else if (kind === 'cat') {

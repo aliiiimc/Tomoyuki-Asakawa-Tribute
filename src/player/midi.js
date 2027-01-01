@@ -51,6 +51,26 @@ export function read([status, a = 0, b = 0], pads = PADS) {
   if (kind === 0xb0 && KNOBS[a - 70]) return { type: 'knob', name: KNOBS[a - 70], value: b / 127 };
   return null;
 }
+/**
+ * A knob does not know what it governs: brushed, it would drag the volume down to
+ * wherever it happens to stand. So it takes hold only on passing the present value.
+ * Returns the value to set, or null while it has not caught it.
+ */
+export function createPickup() {
+  const knobs = new Map();
+  return (name, value, present) => {
+    const k = knobs.get(name) || { last: null, set: null };
+    knobs.set(name, k);
+    // Somebody else has moved it since: catch it again.
+    if (k.set !== null && Math.abs(present - k.set) > 0.02) k.set = null;
+    const crossed = k.last !== null && Math.abs(value - k.last) < 0.25 && (value - present) * (k.last - present) <= 0;
+    k.last = value;
+    if (k.set === null && !crossed && Math.abs(value - present) > 0.03) return null;
+    k.set = value;
+    return value;
+  };
+}
+
 /** A knob turned through a few choices. */
 export const choice = (value, count) => Math.min(count - 1, Math.floor(value * count));
 export const tuningAt = (value) => TUNINGS[choice(value, TUNINGS.length)];
@@ -65,8 +85,8 @@ function loadPads() {
 }
 
 /** Listens to every keyboard plugged in, now or later. States: off, asking, waiting, on, blocked, denied, absent. */
-export function createMidi({ onAction, onState }) {
-  let access = null, state = 'off', name = '', pads = loadPads(), learning = false;
+export function createMidi({ onAction, onState, onSilence }) {
+  let access = null, state = 'off', name = '', pads = loadPads(), learning = false, heard = false, mute = 0;
   const set = (next) => { state = next; onState({ state, name, learning }); };
   function hear({ data }) {
     if (learning && (data[0] & 0xf0) === 0x90 && data[2] > 0) {
@@ -76,14 +96,22 @@ export function createMidi({ onAction, onState }) {
       set(state);
     }
     const action = read(data, pads);
-    if (action) onAction(action);
+    if (!action) return;
+    heard = true;
+    onAction(action);
   }
   function plug() {
     const inputs = [...access.inputs.values()].filter((port) => port.state !== 'disconnected');
-    for (const port of inputs) port.onmidimessage = hear;
+    for (const port of inputs) if (port.onmidimessage !== hear) {
+      port.onmidimessage = hear;
+      port.open?.().catch?.(() => {}); // setting the handler should be enough; not every browser agrees
+    }
     const best = inputs.find((port) => /mpk|akai/i.test(port.name)) || inputs[0];
     name = best?.name || '';
     set(best ? 'on' : 'waiting');
+    // A keyboard that is there and says nothing: some browsers only hear it once restarted.
+    clearTimeout(mute);
+    if (best && !heard) mute = setTimeout(() => { if (!heard) onSilence?.(); }, 9000);
   }
   // Firefox does not say what a frame may do: inside another page, a refusal is that page's.
   const framed = () => { try { return window.self !== window.top; } catch { return true; } };

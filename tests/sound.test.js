@@ -48,3 +48,10 @@ test('the volcano stands alone: no range closes the horizon, and the south is al
   }
   assert.ok(highest(110, 179) < 0 && highest(-180, -125) < 0, 'something in the way of the southern sea');
 });
+
+test('a mix silenced by a knob in the first version comes back', () => {
+  const old = (v) => ({ getItem: (k) => (k.endsWith('v1') ? v : null) });
+  assert.equal(loadMix(old('{"harp":1,"sea":30}')).harp, DEFAULT_MIX.harp);
+  assert.equal(loadMix(old('{"harp":1,"sea":30}')).sea, 30);
+  assert.equal(loadMix({ getItem: (k) => (k.endsWith('v2') ? '{"harp":0}' : null) }).harp, 0, 'a slider put at zero by hand stays there');
+});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRINGS, TUNINGS, natural, pitchOf } from '../src/audio/harpVoice.js';
-import { KNOBS, force, read, stringOf, tuningAt } from '../src/player/midi.js';
+import { KNOBS, createPickup, force, read, stringOf, tuningAt } from '../src/player/midi.js';
 
 const hertz = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -40,4 +40,18 @@ test('the messages of an MPK mini mk3', () => {
   assert.equal(tuningAt(0), TUNINGS[0]);
   assert.equal(tuningAt(1), TUNINGS.at(-1));
   assert.ok(force(1) > 0.1 && force(127) <= 1 && force(40) < force(90));
+});
+
+test('a knob that is brushed changes nothing until it meets the present value', () => {
+  const pickup = createPickup();
+  for (const v of [1, 3, 8, 30, 60]) assert.equal(pickup('volume', v / 127, 0.7), null, 'the volume must not fall to where the knob stands');
+  let now = null;
+  for (let v = 62; v <= 100 && now === null; v += 2) now = pickup('volume', v / 127, 0.7);
+  assert.ok(Math.abs(now - 0.7) < 0.04, 'caught on the way');
+  assert.equal(pickup('volume', 40 / 127, now), 40 / 127, 'and it follows from then on');
+  // Moved elsewhere meanwhile, by the slider: caught again, not dragged.
+  assert.equal(pickup('volume', 42 / 127, 0.9), null);
+  // A knob that only says more or less never yanks it from end to end.
+  const other = createPickup();
+  for (const v of [1, 127, 1, 127]) assert.equal(other('echo', v / 127, 0.5), null);
 });
